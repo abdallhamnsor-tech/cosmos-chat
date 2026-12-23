@@ -12,7 +12,7 @@ body[data-theme="white"]{--bg:#f0f2f5;--panel:#ffffff;--head:#ffffff;--text:#111
 body[data-theme="black"]{--bg:#0b141a;--panel:#111b21;--head:#202c33;--text:#e9edef;--sub:#8696a0;--line:#222d34;--mine:#005c4b;--theirs:#202c33;--accent:#00a884;--accent2:#00a884;--input:#2a3942;--hover:#202c33;--chatbg:#0b141a}
 body[data-theme="pink"]{--bg:#fff0f5;--panel:#ffffff;--head:#ffd6e7;--text:#4a1030;--sub:#9c5b7a;--line:#ffd6e7;--mine:#ffb7d5;--theirs:#ffffff;--accent:#e91e63;--accent2:#f06292;--input:#ffffff;--hover:#fff0f5;--chatbg:#ffeef5}
 html,body{height:100%}
-body{background:var(--bg);color:var(--text);font-size:var(--fs);overflow:hidden}
+body{background:var(--bg);color:var(--text);font-size:var(--fs);overflow:hidden;position:fixed;inset:0;width:100%}
 button{cursor:pointer;border:none;background:none;color:inherit;font-size:inherit}
 input,textarea{font-size:inherit;color:var(--text)}
 .hidden{display:none!important}
@@ -20,8 +20,7 @@ input,textarea{font-size:inherit;color:var(--text)}
 .avatar img{width:100%;height:100%;object-fit:cover}
 .avatar.sm{width:40px;height:40px;font-size:17px}
 .avatar.lg{width:96px;height:96px;font-size:38px;margin:auto}
-/* شاشة الدخول */
-#auth{height:100dvh;display:flex;align-items:center;justify-content:center;padding:16px;background:linear-gradient(180deg,var(--accent) 0 28%,var(--bg) 28% 100%)}
+#auth{height:100vh;height:100dvh;display:flex;align-items:center;justify-content:center;padding:16px;background:linear-gradient(180deg,var(--accent) 0 28%,var(--bg) 28% 100%);overflow-y:auto}
 .auth-card{background:var(--panel);width:100%;max-width:420px;border-radius:16px;padding:28px 24px;box-shadow:0 10px 35px rgba(0,0,0,.18);text-align:center}
 .auth-card h1{font-size:28px;margin:12px 0 4px}
 .auth-card p{color:var(--sub);margin-bottom:20px}
@@ -31,25 +30,24 @@ input,textarea{font-size:inherit;color:var(--text)}
 .btn:active{opacity:.85}
 .link{color:var(--accent);font-weight:700;margin-top:14px;display:inline-block}
 .err{color:#d32f2f;min-height:22px;margin-bottom:6px;font-weight:600}
-/* التخطيط الرئيسي */
-#app{height:100dvh;display:flex;max-width:1600px;margin:auto;background:var(--panel)}
-#side{width:100%;display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--panel)}
-#main{flex:1;display:none;flex-direction:column;background:var(--chatbg);min-width:0}
+#app{position:fixed;inset:0;height:100vh;height:100dvh;display:flex;max-width:1600px;margin:auto;background:var(--panel)}
+#side{width:100%;display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--panel);min-height:0}
+#main{flex:1;display:none;flex-direction:column;background:var(--chatbg);min-width:0;min-height:0}
 @media(min-width:820px){#side{width:380px;flex:none}#main{display:flex}}
 body.in-chat #side{display:none}
 body.in-chat #main{display:flex}
 @media(min-width:820px){body.in-chat #side{display:flex}}
-.head{background:var(--head);padding:10px 14px;display:flex;align-items:center;gap:10px;min-height:60px;border-bottom:1px solid var(--line)}
+.head{background:var(--head);padding:10px 14px;display:flex;align-items:center;gap:10px;min-height:60px;border-bottom:1px solid var(--line);flex:none}
 .head .title{font-weight:700;font-size:19px;flex:1;min-width:0}
 .head .sub{color:var(--sub);font-size:13px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .icon-btn{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:21px;flex:none}
 .icon-btn:hover{background:var(--hover)}
-.search{padding:8px 12px;background:var(--panel)}
+.search{padding:8px 12px;background:var(--panel);flex:none}
 .search input{width:100%;padding:10px 14px;border:none;border-radius:10px;background:var(--bg);outline:none}
-.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs{display:flex;border-bottom:1px solid var(--line);flex:none}
 .tabs button{flex:1;padding:12px;font-weight:700;color:var(--sub);border-bottom:3px solid transparent}
 .tabs button.on{color:var(--accent);border-color:var(--accent2)}
-.list{flex:1;overflow-y:auto}
+.list{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .row{display:flex;gap:12px;align-items:center;padding:11px 14px;cursor:pointer;border-bottom:1px solid var(--line)}
 .row:hover{background:var(--hover)}
 .row .grow{flex:1;min-width:0}
@@ -61,9 +59,9 @@ body.in-chat #main{display:flex}
 .empty{text-align:center;color:var(--sub);padding:44px 20px;line-height:1.9}
 .fab{position:fixed;bottom:22px;left:22px;width:58px;height:58px;border-radius:50%;background:var(--accent2);color:#fff;font-size:26px;box-shadow:0 5px 16px rgba(0,0,0,.3);z-index:5}
 @media(min-width:820px){.fab{left:auto;right:calc(100vw - 380px - 78px)}}
-/* المحادثة */
-#msgs{flex:1;overflow-y:auto;padding:16px 5%;display:flex;flex-direction:column;gap:5px}
-.bubble{max-width:78%;padding:7px 10px 5px;border-radius:10px;box-shadow:0 1px 1px rgba(0,0,0,.13);line-height:1.55;word-break:break-word;position:relative}
+#chatView{display:flex;flex-direction:column;flex:1;min-height:0}
+#msgs{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 5%;display:flex;flex-direction:column;gap:5px}
+.bubble{max-width:78%;padding:7px 10px 5px;border-radius:10px;box-shadow:0 1px 1px rgba(0,0,0,.13);line-height:1.55;word-break:break-word;position:relative;flex:none}
 .bubble.mine{background:var(--mine);align-self:flex-start;border-top-right-radius:0}
 .bubble.theirs{background:var(--theirs);align-self:flex-end;border-top-left-radius:0}
 .bubble .sender{color:var(--accent);font-weight:700;font-size:14px}
@@ -71,19 +69,18 @@ body.in-chat #main{display:flex}
 .bubble audio{width:230px;max-width:100%}
 .meta{font-size:11.5px;color:var(--sub);text-align:left;margin-top:2px;direction:ltr}
 .ticks{color:#53bdeb;font-weight:700}
-.day{align-self:center;background:var(--panel);color:var(--sub);padding:5px 13px;border-radius:8px;font-size:13px;box-shadow:0 1px 1px rgba(0,0,0,.12);margin:8px 0}
-.composer{display:flex;align-items:flex-end;gap:7px;padding:8px;background:transparent}
-.composer .box{flex:1;display:flex;align-items:center;background:var(--input);border-radius:26px;padding:4px 8px;gap:2px}
-#msgInput{flex:1;border:none;outline:none;background:none;padding:10px 6px;resize:none;max-height:120px}
+.day{align-self:center;background:var(--panel);color:var(--sub);padding:5px 13px;border-radius:8px;font-size:13px;box-shadow:0 1px 1px rgba(0,0,0,.12);margin:8px 0;flex:none}
+.composer{display:flex;align-items:flex-end;gap:7px;padding:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom));background:transparent;flex:none}
+.composer .box{flex:1;display:flex;align-items:center;background:var(--input);border-radius:26px;padding:4px 8px;gap:2px;min-width:0}
+#msgInput{flex:1;border:none;outline:none;background:none;padding:10px 6px;resize:none;max-height:120px;min-width:0}
 .send{width:50px;height:50px;border-radius:50%;background:var(--accent2);color:#fff;font-size:22px;flex:none;display:flex;align-items:center;justify-content:center}
 .send.rec{background:#d32f2f;animation:pulse 1s infinite}
 @keyframes pulse{50%{transform:scale(1.12)}}
-.welcome{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--sub);padding:24px;gap:10px}
+.welcome{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--sub);padding:24px;gap:10px;min-height:0}
 .welcome .big{font-size:74px}
-/* النوافذ */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;z-index:20}
 @media(min-width:620px){.modal{align-items:center}}
-.sheet{background:var(--panel);width:100%;max-width:480px;max-height:88dvh;overflow-y:auto;border-radius:18px 18px 0 0;padding:20px}
+.sheet{background:var(--panel);width:100%;max-width:480px;max-height:88vh;max-height:88dvh;overflow-y:auto;border-radius:18px 18px 0 0;padding:20px}
 @media(min-width:620px){.sheet{border-radius:18px}}
 .sheet h2{margin-bottom:14px;font-size:20px}
 .check{width:24px;height:24px;border-radius:50%;border:2px solid var(--sub);display:flex;align-items:center;justify-content:center;color:#fff;flex:none}
@@ -140,7 +137,7 @@ select.field{appearance:none}
       <h2>كلمني أبو حور</h2>
       <p>اختر محادثة من القائمة، أو ابحث عن شخص وكلمه</p>
     </div>
-    <div id="chatView" class="hidden" style="display:flex;flex-direction:column;height:100%">
+    <div id="chatView" class="hidden">
       <div class="head">
         <button class="icon-btn" onclick="closeChat()">➡️</button>
         <div id="chatAvatar"></div>
@@ -170,7 +167,7 @@ const SUPABASE_KEY = "sb_publishable_2S4P17VzvOc8xfuRLMHLAA_YADr0cuq";
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let me = null, profiles = {}, allMessages = [], groups = [], members = [], statuses = [];
-let current = null; // {kind:'user'|'group', id}
+let current = null;
 let tab = 'chats', isRegister = false, recorder = null, recChunks = [];
 
 const $ = id => document.getElementById(id);
@@ -193,7 +190,6 @@ function fmtDay(d){
   return x.toLocaleDateString('ar',{day:'numeric',month:'numeric',year:'2-digit'});
 }
 
-/* ===== الدخول والتسجيل ===== */
 function toggleAuth(){
   isRegister=!isRegister;
   $('regName').classList.toggle('hidden',!isRegister);
@@ -242,7 +238,6 @@ function logout(){
   localStorage.removeItem('kallimni_user'); location.reload();
 }
 
-/* ===== تشغيل التطبيق ===== */
 async function startApp(){
   $('auth').classList.add('hidden'); $('app').classList.remove('hidden');
   $('myAvatar').innerHTML=avatarHTML(me,'sm');
@@ -302,14 +297,12 @@ function onNewMessage(m){
       toast(title+': '+body);
       if('Notification' in window && Notification.permission==='granted' && document.hidden)
         new Notification('كلمني أبو حور: '+title,{body:body});
-      try{ new Audio('data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YU'+'A'.repeat(40)).play(); }catch(e){}
     }
     if(inThisChat) markRead();
   }
   renderList(); renderMsgs();
 }
 
-/* ===== القوائم ===== */
 function setTab(t){
   tab=t;
   $('tabChats').classList.toggle('on',t==='chats');
@@ -353,7 +346,6 @@ function renderList(){
     return;
   }
   if(tab==='status'){ renderStatuses(box); return; }
-  // المحادثات
   let items=[];
   messagedUserIds().forEach(id=>{ if(profiles[id]) items.push({kind:'user',id:id,name:profiles[id].display_name||profiles[id].name,last:lastMsgFor('user',id)}); });
   groups.forEach(g=>items.push({kind:'group',id:g.id,name:g.name,last:lastMsgFor('group',g.id)}));
@@ -389,13 +381,13 @@ function renderStatuses(box){
   box.innerHTML=html;
 }
 
-/* ===== المحادثة ===== */
 function openChat(kind,id){
   current={kind,id};
   document.body.classList.add('in-chat');
   $('welcome').classList.add('hidden');
   $('chatView').classList.remove('hidden');
   updateChatHead(); renderMsgs(); markRead(); renderList();
+  setTimeout(()=>{ const b=$('msgs'); b.scrollTop=b.scrollHeight; },50);
 }
 function closeChat(){ current=null; document.body.classList.remove('in-chat'); renderList(); }
 function updateChatHead(){
@@ -502,7 +494,6 @@ async function sendOrRecord(){
   }catch(e){ toast('اسمح للمتصفح باستخدام الميكروفون'); }
 }
 
-/* ===== المجموعات ===== */
 let groupPick=new Set();
 function openGroup(){
   groupPick=new Set();
@@ -537,7 +528,6 @@ async function createGroup(){
   openChat('group',g.id);
 }
 
-/* ===== الحالات ===== */
 function addStatus(){
   showSheet(`
     <h2>⊕ حالة جديدة</h2>
@@ -574,7 +564,6 @@ function viewStatus(userId){
   ).join(''));
 }
 
-/* ===== الإعدادات والملف الشخصي ===== */
 function openSettings(){
   const theme=document.body.dataset.theme;
   const fs=localStorage.getItem('kallimni_fs')||16;
@@ -632,7 +621,6 @@ async function enableNotifs(){
   toast(r==='granted'?'الإشعارات مفعلة ✅':'ما انسمح بالإشعارات، فعّلها من إعدادات المتصفح');
 }
 
-/* ===== النوافذ ===== */
 function showSheet(html){
   $('modalWrap').innerHTML=`<div class="modal" onclick="if(event.target===this)closeSheet()"><div class="sheet">${html}</div></div>`;
 }
