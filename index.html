@@ -31,7 +31,7 @@ input,textarea{font-size:inherit;color:var(--text)}
 .link{color:var(--accent);font-weight:700;margin-top:14px;display:inline-block}
 .err{color:#d32f2f;min-height:22px;margin-bottom:6px;font-weight:600}
 #app{position:fixed;inset:0;height:100vh;height:100dvh;display:flex;max-width:1600px;margin:auto;background:var(--panel)}
-#side{width:100%;display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--panel);min-height:0}
+#side{width:100%;display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--panel);min-height:0;position:relative}
 #main{flex:1;display:none;flex-direction:column;background:var(--chatbg);min-width:0;min-height:0}
 @media(min-width:820px){#side{width:380px;flex:none}#main{display:flex}}
 body.in-chat #side{display:none}
@@ -58,8 +58,7 @@ body.in-app .back-btn{display:none}
 .badge{background:var(--accent2);color:#fff;border-radius:50%;min-width:21px;height:21px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;padding:0 5px;margin-top:4px}
 .dot{width:11px;height:11px;border-radius:50%;background:#25d366;border:2px solid var(--panel);margin-top:-14px;margin-right:34px;position:relative}
 .empty{text-align:center;color:var(--sub);padding:44px 20px;line-height:1.9}
-.fab{position:fixed;bottom:22px;left:22px;width:58px;height:58px;border-radius:50%;background:var(--accent2);color:#fff;font-size:26px;box-shadow:0 5px 16px rgba(0,0,0,.3);z-index:5}
-@media(min-width:820px){.fab{left:auto;right:calc(100vw - 380px - 78px)}}
+.fab{position:absolute;bottom:22px;left:22px;width:58px;height:58px;border-radius:50%;background:var(--accent2);color:#fff;font-size:26px;box-shadow:0 5px 16px rgba(0,0,0,.3);z-index:5}
 #chatView{display:flex;flex-direction:column;flex:1;min-height:0}
 #msgs{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 5%;display:flex;flex-direction:column;gap:5px}
 .bubble{max-width:78%;padding:7px 10px 5px;border-radius:10px;box-shadow:0 1px 1px rgba(0,0,0,.13);line-height:1.55;word-break:break-word;position:relative;flex:none;-webkit-touch-callout:none}
@@ -744,6 +743,11 @@ function openSettings(){
     <label class="code-toggle"><input type="checkbox" id="setCodeEnabled" ${me.code_enabled?'checked':''} onchange="toggleSetCode()"> لا يمكن لأحد مراسلتك إلا بعد إدخال كود المحادثة</label>
     <input class="field ${me.code_enabled?'':'hidden'}" id="setContactCode" placeholder="ادخل كود المحادثة" value="${esc(me.contact_code||'')}">
     <button class="btn" onclick="saveProfile()">حفظ</button>
+    <label class="lbl">تغيير كلمة المرور (الرمز السري)</label>
+    <input class="field" id="oldPin" type="password" inputmode="numeric" placeholder="كلمة المرور الحالية">
+    <input class="field" id="newPin" type="password" inputmode="numeric" placeholder="كلمة المرور الجديدة">
+    <input class="field" id="newPin2" type="password" inputmode="numeric" placeholder="اكتب الجديدة مرة ثانية للتأكيد">
+    <button class="btn" style="background:var(--accent2)" onclick="changePin()">تغيير كلمة المرور</button>
     <label class="lbl">لون التطبيق</label>
     <div class="theme-row">
       <button class="theme-opt ${theme==='white'?'on':''}" onclick="applyTheme('white');openSettings()"><div class="sw" style="background:#ffffff"></div>أبيض</button>
@@ -759,7 +763,21 @@ function openSettings(){
     </select>
     <button class="btn" style="background:var(--accent2)" onclick="enableNotifs()">🔔 تفعيل الإشعارات</button>
     <button class="btn" style="background:#d32f2f;margin-top:10px" onclick="logout()">تسجيل الخروج</button>
-    <p style="text-align:center;color:var(--sub);margin-top:16px">كلمني • com.kallimni.abuhor</p>`);
+    <p style="text-align:center;color:var(--sub);margin-top:16px">كلمني</p>`);
+}
+async function changePin(){
+  const oldPin=$('oldPin').value.trim(), newPin=$('newPin').value.trim(), newPin2=$('newPin2').value.trim();
+  if(!oldPin||!newPin||!newPin2){ toast('املأ خانات كلمة المرور الثلاث'); return; }
+  if(oldPin!==String(me.pin)){ toast('كلمة المرور الحالية غلط'); return; }
+  if(newPin.length<4){ toast('الجديدة لازم ٤ أرقام على الأقل'); return; }
+  if(newPin!==newPin2){ toast('الجديدة ما تطابق التأكيد'); return; }
+  if(newPin===oldPin){ toast('الجديدة نفس الحالية'); return; }
+  const {error}=await db.from('profiles').update({pin:newPin}).eq('id',me.id);
+  if(error){ toast('صار خطأ: '+error.message); return; }
+  me.pin=newPin;
+  localStorage.setItem('kallimni_user',JSON.stringify({u:me.username,p:newPin}));
+  $('oldPin').value=''; $('newPin').value=''; $('newPin2').value='';
+  toast('تغيرت كلمة المرور ✅');
 }
 function toggleSetCode(){
   $('setContactCode').classList.toggle('hidden',!$('setCodeEnabled').checked);
