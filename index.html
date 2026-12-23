@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>كلمني أبو حور</title>
+<title>كلمني</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}
@@ -62,7 +62,7 @@ body.in-app .back-btn{display:none}
 @media(min-width:820px){.fab{left:auto;right:calc(100vw - 380px - 78px)}}
 #chatView{display:flex;flex-direction:column;flex:1;min-height:0}
 #msgs{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 5%;display:flex;flex-direction:column;gap:5px}
-.bubble{max-width:78%;padding:7px 10px 5px;border-radius:10px;box-shadow:0 1px 1px rgba(0,0,0,.13);line-height:1.55;word-break:break-word;position:relative;flex:none}
+.bubble{max-width:78%;padding:7px 10px 5px;border-radius:10px;box-shadow:0 1px 1px rgba(0,0,0,.13);line-height:1.55;word-break:break-word;position:relative;flex:none;-webkit-touch-callout:none}
 .bubble.mine{background:var(--mine);align-self:flex-start;border-top-right-radius:0}
 .bubble.theirs{background:var(--theirs);align-self:flex-end;border-top-left-radius:0}
 .bubble .sender{color:var(--accent);font-weight:700;font-size:14px}
@@ -107,7 +107,7 @@ select.field{appearance:none}
 <div id="auth">
   <div class="auth-card">
     <div class="avatar lg">💬</div>
-    <h1>كلمني أبو حور</h1>
+    <h1>كلمني</h1>
     <p id="authSub">سجل دخولك عشان تكلم أهلك وأصحابك</p>
     <div class="err" id="authErr"></div>
     <input class="field hidden" id="regName" placeholder="اسمك اللي يظهر للناس">
@@ -122,8 +122,9 @@ select.field{appearance:none}
   <aside id="side">
     <div class="head">
       <div id="myAvatar"></div>
-      <div class="title">كلمني أبو حور<div class="sub" id="myName"></div></div>
+      <div class="title">كلمني<div class="sub" id="myName"></div></div>
       <button class="icon-btn" title="مجموعة جديدة" onclick="openGroup()">👥</button>
+      <button class="icon-btn hidden" id="adminBtn" title="الأدمن" onclick="openAdmin()">🛡️</button>
       <button class="icon-btn" title="الإعدادات" onclick="openSettings()">⚙️</button>
     </div>
     <div class="search"><input id="search" placeholder="ابحث عن شخص أو محادثة..." oninput="renderList()"></div>
@@ -139,7 +140,7 @@ select.field{appearance:none}
   <main id="main">
     <div class="welcome" id="welcome">
       <div class="big">💬</div>
-      <h2>كلمني أبو حور</h2>
+      <h2>كلمني</h2>
       <p>اختر محادثة من القائمة، أو ابحث عن شخص وكلمه</p>
     </div>
     <div id="chatView" class="hidden">
@@ -248,6 +249,7 @@ async function startApp(){
   $('auth').classList.add('hidden'); $('app').classList.remove('hidden');
   $('myAvatar').innerHTML=avatarHTML(me,'sm');
   $('myName').textContent=me.display_name||me.name;
+  if(me.role==='admin') $('adminBtn').classList.remove('hidden');
   await loadAll();
   await db.from('profiles').update({is_online:true,last_seen:new Date().toISOString()}).eq('id',me.id);
   setInterval(()=>{ if(me) db.from('profiles').update({is_online:true,last_seen:new Date().toISOString()}).eq('id',me.id).then(()=>{}); },30000);
@@ -259,6 +261,10 @@ async function startApp(){
       const i=allMessages.findIndex(m=>m.id===p.new.id);
       if(i>-1){ allMessages[i]=p.new; renderMsgs(); renderList(); }
     })
+    .on('postgres_changes',{event:'DELETE',schema:'public',table:'messages'},p=>{
+      allMessages=allMessages.filter(m=>m.id!==p.old.id);
+      renderMsgs(); renderList();
+    })
     .on('postgres_changes',{event:'*',schema:'public',table:'profiles'},()=>loadProfiles())
     .on('postgres_changes',{event:'*',schema:'public',table:'statuses'},()=>loadStatuses())
     .on('postgres_changes',{event:'*',schema:'public',table:'groups'},()=>loadGroups())
@@ -269,6 +275,7 @@ async function loadProfiles(){
   const {data}=await db.from('profiles').select('*').order('display_name');
   profiles={}; (data||[]).forEach(p=>profiles[p.id]=p);
   if(me && profiles[me.id]) me=profiles[me.id];
+  if(me && me.role==='admin') $('adminBtn').classList.remove('hidden');
   renderList(); updateChatHead();
 }
 async function loadGroups(){
@@ -304,7 +311,7 @@ function onNewMessage(m){
       toast(title+': '+body);
       if(window.AndroidApp && AndroidApp.notify) AndroidApp.notify(title, body);
       else if('Notification' in window && Notification.permission==='granted' && document.hidden)
-        new Notification('كلمني أبو حور: '+title,{body:body});
+        new Notification('كلمني: '+title,{body:body});
     }
     if(inThisChat) markRead();
   }
@@ -441,10 +448,25 @@ function renderMsgs(){
     else if(m.type==='audio') body+=`<audio controls src="${esc(m.media_url)}"></audio>`;
     else body+=esc(m.content||'').replace(/\n/g,'<br>');
     const ticks=mine?` <span class="ticks">${m.is_read?'✓✓':'✓'}</span>`:'';
-    html+=`<div class="bubble ${mine?'mine':'theirs'}">${body}<div class="meta">${fmtTime(m.created_at)}${ticks}</div></div>`;
+    html+=`<div class="bubble ${mine?'mine':'theirs'}" oncontextmenu="msgMenu(event,'${m.id}')">${body}<div class="meta">${fmtTime(m.created_at)}${ticks}</div></div>`;
   });
   const box=$('msgs'); box.innerHTML=html||'<div class="empty">ابدأ المحادثة، قل السلام عليكم 👋</div>';
   box.scrollTop=box.scrollHeight;
+}
+function msgMenu(e,id){
+  e.preventDefault();
+  const m=allMessages.find(x=>x.id===id);
+  if(!m) return;
+  if(m.sender_id!==me.id && me.role!=='admin'){ toast('تقدر تحذف رسائلك بس'); return; }
+  showSheet(`<h2>الرسالة</h2>
+    <button class="btn" style="background:#d32f2f" onclick="deleteMsg('${id}')">🗑️ حذف الرسالة عند الكل</button>`);
+}
+async function deleteMsg(id){
+  const {error}=await db.from('messages').delete().eq('id',id);
+  if(error){ toast('ما انحذفت: '+error.message); return; }
+  allMessages=allMessages.filter(m=>m.id!==id);
+  closeSheet(); renderMsgs(); renderList();
+  toast('انحذفت الرسالة ✅');
 }
 function autoGrow(el){
   el.style.height='auto'; el.style.height=Math.min(el.scrollHeight,120)+'px';
@@ -655,6 +677,23 @@ function viewStatus(userId){
   ).join(''));
 }
 
+function openAdmin(){
+  if(me.role!=='admin') return;
+  const users=Object.values(profiles);
+  showSheet(`<h2>🛡️ لوحة الأدمن</h2>
+    <p style="color:var(--sub);margin-bottom:12px">المستخدمين: ${users.length} • الرسائل: ${allMessages.length}</p>`
+    +users.map(p=>`<div class="row">${avatarHTML(p)}
+      <div class="grow"><div class="name">${esc(p.display_name||p.name)}</div>
+      <div class="last">@${esc(p.username||'')} • ${p.role==='admin'?'أدمن':'مستخدم'}${isOnline(p)?' • متصل الآن':''}</div></div>
+      ${p.id!==me.id?`<button class="link" style="margin:0" onclick="toggleRole('${p.id}','${p.role}')">${p.role==='admin'?'إلغاء الأدمن':'جعله أدمن'}</button>`:''}
+    </div>`).join(''));
+}
+async function toggleRole(id,role){
+  const {error}=await db.from('profiles').update({role:role==='admin'?'user':'admin'}).eq('id',id);
+  if(error){ toast('صار خطأ: '+error.message); return; }
+  await loadProfiles(); openAdmin();
+}
+
 function openSettings(){
   const theme=document.body.dataset.theme;
   const fs=localStorage.getItem('kallimni_fs')||16;
@@ -684,7 +723,7 @@ function openSettings(){
     </select>
     <button class="btn" style="background:var(--accent2)" onclick="enableNotifs()">🔔 تفعيل الإشعارات</button>
     <button class="btn" style="background:#d32f2f;margin-top:10px" onclick="logout()">تسجيل الخروج</button>
-    <p style="text-align:center;color:var(--sub);margin-top:16px">كلمني أبو حور • com.kallimni.abuhor</p>`);
+    <p style="text-align:center;color:var(--sub);margin-top:16px">كلمني • com.kallimni.abuhor</p>`);
 }
 function setFont(v){ localStorage.setItem('kallimni_fs',v); document.documentElement.style.setProperty('--fs',v+'px'); }
 async function saveProfile(){
@@ -744,7 +783,15 @@ function handleBack(){
   if($('modalWrap').innerHTML){ closeSheet(); return true; }
   if(document.body.classList.contains('in-chat')){ closeChat(); return true; }
   if(tab!=='chats'){ setTab('chats'); return true; }
-  return false;
+  const now=Date.now();
+  if(now-(window._lastBack||0)<2000){
+    toast('تم الخروج من التطبيق');
+    if(window.AndroidApp && AndroidApp.exitApp) AndroidApp.exitApp();
+    return false;
+  }
+  window._lastBack=now;
+  toast('اضغط رجوع مرة ثانية للخروج');
+  return true;
 }
 
 autoLogin();
