@@ -42,6 +42,7 @@ body.in-chat #main{display:flex}
 .head .sub{color:var(--sub);font-size:13px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .icon-btn{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:21px;flex:none}
 .icon-btn:hover{background:var(--hover)}
+body.in-app .back-btn{display:none}
 .search{padding:8px 12px;background:var(--panel);flex:none}
 .search input{width:100%;padding:10px 14px;border:none;border-radius:10px;background:var(--bg);outline:none}
 .tabs{display:flex;border-bottom:1px solid var(--line);flex:none}
@@ -66,6 +67,7 @@ body.in-chat #main{display:flex}
 .bubble.theirs{background:var(--theirs);align-self:flex-end;border-top-left-radius:0}
 .bubble .sender{color:var(--accent);font-weight:700;font-size:14px}
 .bubble img{max-width:100%;border-radius:8px;display:block;cursor:pointer}
+.bubble video{max-width:100%;border-radius:8px;display:block}
 .bubble audio{width:230px;max-width:100%}
 .meta{font-size:11.5px;color:var(--sub);text-align:left;margin-top:2px;direction:ltr}
 .ticks{color:#53bdeb;font-weight:700}
@@ -95,6 +97,9 @@ select.field{appearance:none}
 #toast.show{opacity:.95}
 .status-ring{border:3px solid var(--accent2);border-radius:50%;padding:2px}
 .status-ring .avatar{margin:0}
+#viewer{position:fixed;inset:0;background:#000;z-index:60;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}
+#viewer img{max-width:100%;max-height:100%;transition:transform .15s}
+#viewerX{position:absolute;top:14px;left:14px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:22px;z-index:2}
 </style>
 </head>
 <body data-theme="white">
@@ -128,7 +133,7 @@ select.field{appearance:none}
       <button id="tabPeople" onclick="setTab('people')">الأشخاص</button>
     </div>
     <div class="list" id="list"></div>
-    <button class="fab" onclick="setTab('people')" title="محادثة جديدة">✏️</button>
+    <button class="fab" id="fabBtn" onclick="fabAction()" title="محادثة جديدة">✏️</button>
   </aside>
 
   <main id="main">
@@ -139,18 +144,16 @@ select.field{appearance:none}
     </div>
     <div id="chatView" class="hidden">
       <div class="head">
-        <button class="icon-btn" onclick="closeChat()">➡️</button>
+        <button class="icon-btn back-btn" onclick="closeChat()"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <div id="chatAvatar"></div>
         <div class="title"><span id="chatName"></span><div class="sub" id="chatSub"></div></div>
-        <button class="icon-btn" title="المكالمات قريباً" onclick="toast('المكالمات بنضيفها في مرحلة ثانية إن شاء الله')">📞</button>
       </div>
       <div id="msgs"></div>
       <div class="composer">
         <div class="box">
-          <button class="icon-btn" onclick="toast('الإيموجي من لوحة مفاتيح جوالك 😊')">😊</button>
           <textarea id="msgInput" rows="1" placeholder="اكتب رسالة..." oninput="autoGrow(this)"></textarea>
-          <button class="icon-btn" title="صورة" onclick="document.getElementById('imgFile').click()">📎</button>
-          <input type="file" id="imgFile" accept="image/*" class="hidden" onchange="sendImage(this)">
+          <button class="icon-btn" title="صورة أو فيديو" onclick="document.getElementById('imgFile').click()">📎</button>
+          <input type="file" id="imgFile" accept="image/*,video/*" class="hidden" onchange="sendMedia(this)">
         </div>
         <button class="send" id="sendBtn" onclick="sendOrRecord()">🎤</button>
       </div>
@@ -159,6 +162,7 @@ select.field{appearance:none}
 </div>
 
 <div id="modalWrap"></div>
+<div id="viewer" class="hidden"><button id="viewerX" onclick="closeViewer()">✕</button><img id="viewerImg"></div>
 <div id="toast"></div>
 
 <script>
@@ -176,6 +180,7 @@ function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('show
 function applyTheme(t){ document.body.dataset.theme=t; localStorage.setItem('kallimni_theme',t); }
 applyTheme(localStorage.getItem('kallimni_theme')||'white');
 document.documentElement.style.setProperty('--fs',(localStorage.getItem('kallimni_fs')||16)+'px');
+if(window.AndroidApp) document.body.classList.add('in-app');
 
 function avatarHTML(p, cls){
   const name = p ? (p.display_name||p.name||p.username||'؟') : '؟';
@@ -189,6 +194,7 @@ function fmtDay(d){
   const y=new Date(now-864e5); if(x.toDateString()===y.toDateString()) return 'أمس';
   return x.toLocaleDateString('ar',{day:'numeric',month:'numeric',year:'2-digit'});
 }
+function isOnline(p){ return p && p.last_seen && (Date.now()-new Date(p.last_seen).getTime()) < 70000; }
 
 function toggleAuth(){
   isRegister=!isRegister;
@@ -245,6 +251,7 @@ async function startApp(){
   await loadAll();
   await db.from('profiles').update({is_online:true,last_seen:new Date().toISOString()}).eq('id',me.id);
   setInterval(()=>{ if(me) db.from('profiles').update({is_online:true,last_seen:new Date().toISOString()}).eq('id',me.id).then(()=>{}); },30000);
+  setInterval(()=>{ renderList(); updateChatHead(); },30000);
   if('Notification' in window && Notification.permission==='default') Notification.requestPermission();
   db.channel('kallimni')
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>onNewMessage(p.new))
@@ -292,10 +299,11 @@ function onNewMessage(m){
   if(m.sender_id!==me.id){
     const sender=profiles[m.sender_id];
     const title=sender?(sender.display_name||sender.name):'رسالة جديدة';
-    const body=m.type==='image'?'📷 صورة':m.type==='audio'?'🎤 رسالة صوتية':(m.content||'');
+    const body=m.type==='image'?'📷 صورة':m.type==='video'?'🎬 فيديو':m.type==='audio'?'🎤 رسالة صوتية':(m.content||'');
     if(!inThisChat){
       toast(title+': '+body);
-      if('Notification' in window && Notification.permission==='granted' && document.hidden)
+      if(window.AndroidApp && AndroidApp.notify) AndroidApp.notify(title, body);
+      else if('Notification' in window && Notification.permission==='granted' && document.hidden)
         new Notification('كلمني أبو حور: '+title,{body:body});
     }
     if(inThisChat) markRead();
@@ -303,11 +311,14 @@ function onNewMessage(m){
   renderList(); renderMsgs();
 }
 
+function fabAction(){ if(tab==='status') addStatus(); else setTab('people'); }
 function setTab(t){
   tab=t;
   $('tabChats').classList.toggle('on',t==='chats');
   $('tabStatus').classList.toggle('on',t==='status');
   $('tabPeople').classList.toggle('on',t==='people');
+  $('fabBtn').textContent = t==='status' ? '⊕' : '✏️';
+  $('fabBtn').title = t==='status' ? 'إضافة حالة' : 'محادثة جديدة';
   renderList();
 }
 function messagedUserIds(){
@@ -326,6 +337,7 @@ function preview(m){
   if(!m) return '';
   const who=m.sender_id===me.id?'أنت: ':(m.group_id&&profiles[m.sender_id]?((profiles[m.sender_id].display_name||profiles[m.sender_id].name)+': '):'');
   if(m.type==='image') return who+'📷 صورة';
+  if(m.type==='video') return who+'🎬 فيديو';
   if(m.type==='audio') return who+'🎤 رسالة صوتية';
   return who+(m.content||'');
 }
@@ -338,7 +350,7 @@ function renderList(){
       .filter(p=>!q||(p.display_name||'').toLowerCase().includes(q)||(p.username||'').includes(q));
     box.innerHTML=people.length?people.map(p=>`
       <div class="row" onclick="openChat('user','${p.id}')">
-        <div>${avatarHTML(p)}${p.is_online?'<div class="dot"></div>':''}</div>
+        <div>${avatarHTML(p)}${isOnline(p)?'<div class="dot"></div>':''}</div>
         <div class="grow"><div class="name">${esc(p.display_name||p.name)}</div>
         <div class="last">${esc(p.about||'@'+(p.username||''))}</div></div>
       </div>`).join('')
@@ -366,11 +378,11 @@ function renderStatuses(box){
   const mine=statuses.filter(s=>s.user_id===me.id);
   const others={};
   statuses.filter(s=>s.user_id!==me.id).forEach(s=>{ (others[s.user_id]=others[s.user_id]||[]).push(s); });
-  let html=`<div class="row" onclick="addStatus()">
+  let html=`<div class="row" onclick="${mine.length?`viewStatus('${me.id}')`:'addStatus()'}">
     <div class="${mine.length?'status-ring':''}">${avatarHTML(me)}</div>
     <div class="grow"><div class="name">حالتي</div>
-    <div class="last">${mine.length?mine.length+' حالة، اضغط للإضافة':'اضغط لإضافة حالة تختفي بعد 24 ساعة'}</div></div>
-    <div style="font-size:24px;color:var(--accent2)">⊕</div></div>`;
+    <div class="last">${mine.length?mine.length+' حالة، اضغط لمشاهدتها':'اضغط لإضافة حالة تختفي بعد 24 ساعة'}</div></div>
+    <div style="font-size:24px;color:var(--accent2)" onclick="event.stopPropagation();addStatus()">⊕</div></div>`;
   const ids=Object.keys(others);
   html+=ids.length?ids.map(id=>{ const p=profiles[id]; if(!p)return'';
     return `<div class="row" onclick="viewStatus('${id}')">
@@ -396,7 +408,7 @@ function updateChatHead(){
     const p=profiles[current.id]; if(!p)return;
     $('chatAvatar').innerHTML=avatarHTML(p,'sm');
     $('chatName').textContent=p.display_name||p.name;
-    $('chatSub').textContent=p.is_online?'متصل الآن':(p.last_seen?'آخر ظهور '+fmtDay(p.last_seen)+' '+fmtTime(p.last_seen):'');
+    $('chatSub').textContent=isOnline(p)?'متصل الآن':(p.last_seen?'آخر ظهور '+fmtDay(p.last_seen)+' '+fmtTime(p.last_seen):'');
   }else{
     const g=groups.find(x=>x.id===current.id); if(!g)return;
     $('chatAvatar').innerHTML='<div class="avatar sm">👥</div>';
@@ -424,7 +436,8 @@ function renderMsgs(){
     let body='';
     if(current.kind==='group'&&!mine&&profiles[m.sender_id])
       body+=`<div class="sender">${esc(profiles[m.sender_id].display_name||profiles[m.sender_id].name)}</div>`;
-    if(m.type==='image') body+=`<img src="${esc(m.media_url)}" onclick="window.open('${esc(m.media_url)}')">`;
+    if(m.type==='image') body+=`<img src="${esc(m.media_url)}" onclick="openViewer('${esc(m.media_url)}')">`;
+    else if(m.type==='video') body+=`<video controls playsinline src="${esc(m.media_url)}"></video>`;
     else if(m.type==='audio') body+=`<audio controls src="${esc(m.media_url)}"></audio>`;
     else body+=esc(m.content||'').replace(/\n/g,'<br>');
     const ticks=mine?` <span class="ticks">${m.is_read?'✓✓':'✓'}</span>`:'';
@@ -461,14 +474,77 @@ async function uploadFile(file,ext){
   if(error) throw error;
   return db.storage.from('media').getPublicUrl(path).data.publicUrl;
 }
-async function sendImage(input){
+const MAX_VIDEO = 5*1024*1024;
+let pendingVideo=null;
+async function sendMedia(input){
   const file=input.files[0]; input.value='';
   if(!file||!current) return;
+  if(file.type.startsWith('video/')){
+    if(file.size<=MAX_VIDEO) uploadVideo(file);
+    else { pendingVideo=file; showTrim(file); }
+    return;
+  }
   toast('جاري إرسال الصورة...');
   try{
     const url=await uploadFile(file,(file.name.split('.').pop()||'jpg'));
     await insertMessage({type:'image',media_url:url,media_type:'image'});
   }catch(e){ toast('ما انرسلت الصورة: '+e.message); }
+}
+async function uploadVideo(file){
+  toast('جاري إرسال الفيديو...');
+  try{
+    const ext=file.type.includes('webm')?'webm':(file.name&&file.name.includes('.')?file.name.split('.').pop():'mp4');
+    const url=await uploadFile(file,ext);
+    await insertMessage({type:'video',media_url:url,media_type:'video'});
+  }catch(e){ toast('ما انرسل الفيديو: '+e.message); }
+}
+function showTrim(file){
+  const url=URL.createObjectURL(file);
+  showSheet(`
+    <h2>🎬 الفيديو أكبر من ٥ ميجا</h2>
+    <video id="trimVid" src="${url}" controls playsinline style="width:100%;border-radius:12px"></video>
+    <label class="lbl">البداية (ثانية): <span id="trimStartVal">0</span></label>
+    <input type="range" id="trimStart" min="0" value="0" step="0.5" style="width:100%"
+      oninput="document.getElementById('trimStartVal').textContent=this.value;document.getElementById('trimVid').currentTime=this.value">
+    <label class="lbl">النهاية (ثانية): <span id="trimEndVal"></span></label>
+    <input type="range" id="trimEnd" min="0" value="0" step="0.5" style="width:100%"
+      oninput="document.getElementById('trimEndVal').textContent=this.value">
+    <button class="btn" style="margin-top:14px" onclick="processTrim()">قص وضغط وإرسال</button>`);
+  const v=$('trimVid');
+  v.onloadedmetadata=()=>{
+    $('trimStart').max=v.duration; $('trimEnd').max=v.duration;
+    $('trimEnd').value=v.duration; $('trimEndVal').textContent=Math.round(v.duration);
+  };
+}
+async function processTrim(){
+  const start=parseFloat($('trimStart').value), end=parseFloat($('trimEnd').value);
+  if(end-start<1){ toast('اختر مقطع أطول من ثانية'); return; }
+  toast('جاري القص والضغط، خلي الشاشة مفتوحة...');
+  const v=document.createElement('video');
+  v.src=URL.createObjectURL(pendingVideo); v.muted=true; v.playsInline=true;
+  await new Promise(r=>v.onloadedmetadata=r);
+  const scale=Math.min(1,640/v.videoWidth);
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.round(v.videoWidth*scale); canvas.height=Math.round(v.videoHeight*scale);
+  const ctx=canvas.getContext('2d');
+  const stream=canvas.captureStream(24);
+  try{ if(v.captureStream) v.captureStream().getAudioTracks().forEach(t=>stream.addTrack(t)); }catch(e){}
+  const rec=new MediaRecorder(stream,{mimeType:'video/webm',videoBitsPerSecond:700000,audioBitsPerSecond:64000});
+  const chunks=[]; rec.ondataavailable=e=>chunks.push(e.data);
+  rec.onstop=async()=>{
+    const blob=new Blob(chunks,{type:'video/webm'});
+    closeSheet();
+    if(blob.size>MAX_VIDEO){ toast('عاده أكبر من ٥ ميجا، قص أكثر'); showTrim(pendingVideo); return; }
+    uploadVideo(blob);
+  };
+  v.currentTime=start;
+  await new Promise(r=>v.onseeked=r);
+  rec.start(); v.play();
+  (function draw(){
+    if(v.currentTime>=end||v.ended){ v.pause(); rec.stop(); return; }
+    ctx.drawImage(v,0,0,canvas.width,canvas.height);
+    requestAnimationFrame(draw);
+  })();
 }
 async function sendOrRecord(){
   if($('msgInput').value.trim()){ sendText(); return; }
@@ -535,7 +611,9 @@ function addStatus(){
     <textarea class="field" id="statusText" rows="3" placeholder="اكتب حالتك..."></textarea>
     <button class="btn" onclick="postStatusText()">نشر الحالة</button>
     <button class="btn" style="background:var(--accent2);margin-top:10px" onclick="document.getElementById('statusFile').click()">📷 نشر صورة كحالة</button>
-    <input type="file" id="statusFile" accept="image/*" class="hidden" onchange="postStatusImage(this)">`);
+    <input type="file" id="statusFile" accept="image/*" class="hidden" onchange="postStatusImage(this)">
+    <button class="btn" style="background:var(--accent2);margin-top:10px" onclick="document.getElementById('statusVideoFile').click()">🎬 نشر فيديو كحالة</button>
+    <input type="file" id="statusVideoFile" accept="video/*" class="hidden" onchange="postStatusVideo(this)">`);
 }
 async function postStatusText(){
   const t=$('statusText').value.trim();
@@ -554,12 +632,25 @@ async function postStatusImage(input){
     closeSheet(); await loadStatuses(); toast('اننشرت حالتك ✅');
   }catch(e){ toast('صار خطأ: '+e.message); }
 }
+async function postStatusVideo(input){
+  const file=input.files[0]; input.value=''; if(!file)return;
+  if(file.size>MAX_VIDEO){ toast('فيديو الحالة لازم يكون ٥ ميجا أو أقل'); return; }
+  toast('جاري نشر الفيديو...');
+  try{
+    const url=await uploadFile(file,(file.name.split('.').pop()||'mp4'));
+    const {error}=await db.from('statuses').insert({user_id:me.id,type:'video',media_url:url});
+    if(error) throw error;
+    closeSheet(); await loadStatuses(); toast('اننشرت حالتك ✅');
+  }catch(e){ toast('صار خطأ: '+e.message); }
+}
 function viewStatus(userId){
   const list=statuses.filter(s=>s.user_id===userId);
   const p=profiles[userId];
   showSheet(`<h2>${esc(p?p.display_name||p.name:'')}</h2>`+list.map(s=>
     s.type==='image'
       ?`<img src="${esc(s.media_url)}" style="width:100%;border-radius:12px;margin-bottom:12px">`
+      :s.type==='video'
+      ?`<video controls playsinline src="${esc(s.media_url)}" style="width:100%;border-radius:12px;margin-bottom:12px"></video>`
       :`<div style="background:var(--accent);color:#fff;border-radius:12px;padding:34px 18px;text-align:center;font-size:21px;margin-bottom:12px">${esc(s.content||'')}</div>`
   ).join(''));
 }
@@ -616,6 +707,7 @@ async function changeAvatar(input){
   }catch(e){ toast('صار خطأ: '+e.message); }
 }
 async function enableNotifs(){
+  if(window.AndroidApp){ toast('إشعارات التطبيق مفعلة ✅ اذا ما وصلتك فعلها من إعدادات الجوال'); return; }
   if(!('Notification' in window)){ toast('متصفحك ما يدعم الإشعارات'); return; }
   const r=await Notification.requestPermission();
   toast(r==='granted'?'الإشعارات مفعلة ✅':'ما انسمح بالإشعارات، فعّلها من إعدادات المتصفح');
@@ -625,6 +717,35 @@ function showSheet(html){
   $('modalWrap').innerHTML=`<div class="modal" onclick="if(event.target===this)closeSheet()"><div class="sheet">${html}</div></div>`;
 }
 function closeSheet(){ $('modalWrap').innerHTML=''; }
+
+let viewerScale=1, pinchDist=0;
+function openViewer(url){
+  viewerScale=1;
+  const img=$('viewerImg'); img.src=url; img.style.transform='scale(1)';
+  $('viewer').classList.remove('hidden');
+}
+function closeViewer(){ $('viewer').classList.add('hidden'); $('viewerImg').src=''; }
+$('viewer').addEventListener('touchmove',e=>{
+  if(e.touches.length===2){
+    e.preventDefault();
+    const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+    if(pinchDist) viewerScale=Math.min(4,Math.max(1,viewerScale*d/pinchDist));
+    pinchDist=d;
+    $('viewerImg').style.transform='scale('+viewerScale+')';
+  }
+},{passive:false});
+$('viewer').addEventListener('touchend',()=>pinchDist=0);
+$('viewerImg').addEventListener('dblclick',()=>{
+  viewerScale=viewerScale>1?1:2.5;
+  $('viewerImg').style.transform='scale('+viewerScale+')';
+});
+function handleBack(){
+  if(!$('viewer').classList.contains('hidden')){ closeViewer(); return true; }
+  if($('modalWrap').innerHTML){ closeSheet(); return true; }
+  if(document.body.classList.contains('in-chat')){ closeChat(); return true; }
+  if(tab!=='chats'){ setTab('chats'); return true; }
+  return false;
+}
 
 autoLogin();
 </script>
