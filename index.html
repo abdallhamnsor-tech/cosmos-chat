@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>كلمني أبو حور</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}
+:root{--fs:16px}
+body[data-theme="white"]{--bg:#f0f2f5;--panel:#ffffff;--head:#ffffff;--text:#111b21;--sub:#667781;--line:#e9edef;--mine:#d9fdd3;--theirs:#ffffff;--accent:#008069;--accent2:#00a884;--input:#ffffff;--hover:#f5f6f6;--chatbg:#efeae2}
+body[data-theme="black"]{--bg:#0b141a;--panel:#111b21;--head:#202c33;--text:#e9edef;--sub:#8696a0;--line:#222d34;--mine:#005c4b;--theirs:#202c33;--accent:#00a884;--accent2:#00a884;--input:#2a3942;--hover:#202c33;--chatbg:#0b141a}
+body[data-theme="pink"]{--bg:#fff0f5;--panel:#ffffff;--head:#ffd6e7;--text:#4a1030;--sub:#9c5b7a;--line:#ffd6e7;--mine:#ffb7d5;--theirs:#ffffff;--accent:#e91e63;--accent2:#f06292;--input:#ffffff;--hover:#fff0f5;--chatbg:#ffeef5}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-size:var(--fs);overflow:hidden}
+button{cursor:pointer;border:none;background:none;color:inherit;font-size:inherit}
+input,textarea{font-size:inherit;color:var(--text)}
+.hidden{display:none!important}
+.avatar{width:48px;height:48px;border-radius:50%;background:var(--accent2);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px;flex:none;overflow:hidden}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.avatar.sm{width:40px;height:40px;font-size:17px}
+.avatar.lg{width:96px;height:96px;font-size:38px;margin:auto}
+/* شاشة الدخول */
+#auth{height:100dvh;display:flex;align-items:center;justify-content:center;padding:16px;background:linear-gradient(180deg,var(--accent) 0 28%,var(--bg) 28% 100%)}
+.auth-card{background:var(--panel);width:100%;max-width:420px;border-radius:16px;padding:28px 24px;box-shadow:0 10px 35px rgba(0,0,0,.18);text-align:center}
+.auth-card h1{font-size:28px;margin:12px 0 4px}
+.auth-card p{color:var(--sub);margin-bottom:20px}
+.field{width:100%;padding:13px 14px;margin-bottom:12px;border:1.5px solid var(--line);border-radius:10px;background:var(--input);outline:none;text-align:right}
+.field:focus{border-color:var(--accent2)}
+.btn{width:100%;padding:13px;border-radius:24px;background:var(--accent);color:#fff;font-weight:700;font-size:17px}
+.btn:active{opacity:.85}
+.link{color:var(--accent);font-weight:700;margin-top:14px;display:inline-block}
+.err{color:#d32f2f;min-height:22px;margin-bottom:6px;font-weight:600}
+/* التخطيط الرئيسي */
+#app{height:100dvh;display:flex;max-width:1600px;margin:auto;background:var(--panel)}
+#side{width:100%;display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--panel)}
+#main{flex:1;display:none;flex-direction:column;background:var(--chatbg);min-width:0}
+@media(min-width:820px){#side{width:380px;flex:none}#main{display:flex}}
+body.in-chat #side{display:none}
+body.in-chat #main{display:flex}
+@media(min-width:820px){body.in-chat #side{display:flex}}
+.head{background:var(--head);padding:10px 14px;display:flex;align-items:center;gap:10px;min-height:60px;border-bottom:1px solid var(--line)}
+.head .title{font-weight:700;font-size:19px;flex:1;min-width:0}
+.head .sub{color:var(--sub);font-size:13px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon-btn{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:21px;flex:none}
+.icon-btn:hover{background:var(--hover)}
+.search{padding:8px 12px;background:var(--panel)}
+.search input{width:100%;padding:10px 14px;border:none;border-radius:10px;background:var(--bg);outline:none}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;padding:12px;font-weight:700;color:var(--sub);border-bottom:3px solid transparent}
+.tabs button.on{color:var(--accent);border-color:var(--accent2)}
+.list{flex:1;overflow-y:auto}
+.row{display:flex;gap:12px;align-items:center;padding:11px 14px;cursor:pointer;border-bottom:1px solid var(--line)}
+.row:hover{background:var(--hover)}
+.row .grow{flex:1;min-width:0}
+.row .name{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .last{color:var(--sub);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.row .time{color:var(--sub);font-size:12px;flex:none;text-align:left}
+.badge{background:var(--accent2);color:#fff;border-radius:50%;min-width:21px;height:21px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;padding:0 5px;margin-top:4px}
+.dot{width:11px;height:11px;border-radius:50%;background:#25d366;border:2px solid var(--panel);margin-top:-14px;margin-right:34px;position:relative}
+.empty{text-align:center;color:var(--sub);padding:44px 20px;line-height:1.9}
+.fab{position:fixed;bottom:22px;left:22px;width:58px;height:58px;border-radius:50%;background:var(--accent2);color:#fff;font-size:26px;box-shadow:0 5px 16px rgba(0,0,0,.3);z-index:5}
+@media(min-width:820px){.fab{left:auto;right:calc(100vw - 380px - 78px)}}
+/* المحادثة */
+#msgs{flex:1;overflow-y:auto;padding:16px 5%;display:flex;flex-direction:column;gap:5px}
+.bubble{max-width:78%;padding:7px 10px 5px;border-radius:10px;box-shadow:0 1px 1px rgba(0,0,0,.13);line-height:1.55;word-break:break-word;position:relative}
+.bubble.mine{background:var(--mine);align-self:flex-start;border-top-right-radius:0}
+.bubble.theirs{background:var(--theirs);align-self:flex-end;border-top-left-radius:0}
+.bubble .sender{color:var(--accent);font-weight:700;font-size:14px}
+.bubble img{max-width:100%;border-radius:8px;display:block;cursor:pointer}
+.bubble audio{width:230px;max-width:100%}
+.meta{font-size:11.5px;color:var(--sub);text-align:left;margin-top:2px;direction:ltr}
+.ticks{color:#53bdeb;font-weight:700}
+.day{align-self:center;background:var(--panel);color:var(--sub);padding:5px 13px;border-radius:8px;font-size:13px;box-shadow:0 1px 1px rgba(0,0,0,.12);margin:8px 0}
+.composer{display:flex;align-items:flex-end;gap:7px;padding:8px;background:transparent}
+.composer .box{flex:1;display:flex;align-items:center;background:var(--input);border-radius:26px;padding:4px 8px;gap:2px}
+#msgInput{flex:1;border:none;outline:none;background:none;padding:10px 6px;resize:none;max-height:120px}
+.send{width:50px;height:50px;border-radius:50%;background:var(--accent2);color:#fff;font-size:22px;flex:none;display:flex;align-items:center;justify-content:center}
+.send.rec{background:#d32f2f;animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.12)}}
+.welcome{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--sub);padding:24px;gap:10px}
+.welcome .big{font-size:74px}
+/* النوافذ */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+@media(min-width:620px){.modal{align-items:center}}
+.sheet{background:var(--panel);width:100%;max-width:480px;max-height:88dvh;overflow-y:auto;border-radius:18px 18px 0 0;padding:20px}
+@media(min-width:620px){.sheet{border-radius:18px}}
+.sheet h2{margin-bottom:14px;font-size:20px}
+.check{width:24px;height:24px;border-radius:50%;border:2px solid var(--sub);display:flex;align-items:center;justify-content:center;color:#fff;flex:none}
+.check.on{background:var(--accent2);border-color:var(--accent2)}
+.theme-row{display:flex;gap:12px;margin:10px 0 18px}
+.theme-opt{flex:1;padding:16px 6px;border-radius:14px;border:2.5px solid var(--line);text-align:center;font-weight:700}
+.theme-opt.on{border-color:var(--accent2)}
+.theme-opt .sw{width:38px;height:38px;border-radius:50%;margin:0 auto 7px;border:1px solid #ccc}
+label.lbl{display:block;font-weight:700;margin:14px 0 7px}
+select.field{appearance:none}
+#toast{position:fixed;bottom:26px;right:50%;transform:translateX(50%);background:#222;color:#fff;padding:11px 20px;border-radius:24px;z-index:50;opacity:0;pointer-events:none;transition:.25s;max-width:90%;text-align:center}
+#toast.show{opacity:.95}
+.status-ring{border:3px solid var(--accent2);border-radius:50%;padding:2px}
+.status-ring .avatar{margin:0}
+</style>
+</head>
+<body data-theme="white">
+
+<div id="auth">
+  <div class="auth-card">
+    <div class="avatar lg">💬</div>
+    <h1>كلمني أبو حور</h1>
+    <p id="authSub">سجل دخولك عشان تكلم أهلك وأصحابك</p>
+    <div class="err" id="authErr"></div>
+    <input class="field hidden" id="regName" placeholder="اسمك اللي يظهر للناس">
+    <input class="field" id="username" placeholder="اسم الدخول (إنجليزي بدون مسافات)" autocomplete="username">
+    <input class="field" id="pin" type="password" inputmode="numeric" placeholder="الرمز السري" autocomplete="current-password">
+    <button class="btn" id="authBtn" onclick="doAuth()">دخول</button>
+    <br><button class="link" id="authToggle" onclick="toggleAuth()">ما عندك حساب؟ أنشئ حساب جديد</button>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <aside id="side">
+    <div class="head">
+      <div id="myAvatar"></div>
+      <div class="title">كلمني أبو حور<div class="sub" id="myName"></div></div>
+      <button class="icon-btn" title="مجموعة جديدة" onclick="openGroup()">👥</button>
+      <button class="icon-btn" title="الإعدادات" onclick="openSettings()">⚙️</button>
+    </div>
+    <div class="search"><input id="search" placeholder="ابحث عن شخص أو محادثة..." oninput="renderList()"></div>
+    <div class="tabs">
+      <button id="tabChats" class="on" onclick="setTab('chats')">المحادثات</button>
+      <button id="tabStatus" onclick="setTab('status')">الحالات</button>
+      <button id="tabPeople" onclick="setTab('people')">الأشخاص</button>
+    </div>
+    <div class="list" id="list"></div>
+    <button class="fab" onclick="setTab('people')" title="محادثة جديدة">✏️</button>
+  </aside>
+
+  <main id="main">
+    <div class="welcome" id="welcome">
+      <div class="big">💬</div>
+      <h2>كلمني أبو حور</h2>
+      <p>اختر محادثة من القائمة، أو ابحث عن شخص وكلمه</p>
+    </div>
+    <div id="chatView" class="hidden" style="display:flex;flex-direction:column;height:100%">
+      <div class="head">
+        <button class="icon-btn" onclick="closeChat()">➡️</button>
+        <div id="chatAvatar"></div>
+        <div class="title"><span id="chatName"></span><div class="sub" id="chatSub"></div></div>
+        <button class="icon-btn" title="المكالمات قريباً" onclick="toast('المكالمات بنضيفها في مرحلة ثانية إن شاء الله')">📞</button>
+      </div>
+      <div id="msgs"></div>
+      <div class="composer">
+        <div class="box">
+          <button class="icon-btn" onclick="toast('الإيموجي من لوحة مفاتيح جوالك 😊')">😊</button>
+          <textarea id="msgInput" rows="1" placeholder="اكتب رسالة..." oninput="autoGrow(this)"></textarea>
+          <button class="icon-btn" title="صورة" onclick="document.getElementById('imgFile').click()">📎</button>
+          <input type="file" id="imgFile" accept="image/*" class="hidden" onchange="sendImage(this)">
+        </div>
+        <button class="send" id="sendBtn" onclick="sendOrRecord()">🎤</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div id="modalWrap"></div>
+<div id="toast"></div>
+
+<script>
+const SUPABASE_URL = "https://piowxbryfkrfhjhgmmre.supabase.co";
+const SUPABASE_KEY = "sb_publishable_2S4P17VzvOc8xfuRLMHLAA_YADr0cuq";
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let me = null, profiles = {}, allMessages = [], groups = [], members = [], statuses = [];
+let current = null; // {kind:'user'|'group', id}
+let tab = 'chats', isRegister = false, recorder = null, recChunks = [];
+
+const $ = id => document.getElementById(id);
+const esc = s => (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('show'); setTimeout(()=>el.classList.remove('show'),2600); }
+function applyTheme(t){ document.body.dataset.theme=t; localStorage.setItem('kallimni_theme',t); }
+applyTheme(localStorage.getItem('kallimni_theme')||'white');
+document.documentElement.style.setProperty('--fs',(localStorage.getItem('kallimni_fs')||16)+'px');
+
+function avatarHTML(p, cls){
+  const name = p ? (p.display_name||p.name||p.username||'؟') : '؟';
+  if(p && p.avatar_url) return `<div class="avatar ${cls||''}"><img src="${esc(p.avatar_url)}"></div>`;
+  return `<div class="avatar ${cls||''}">${esc(name.trim()[0]||'؟')}</div>`;
+}
+function fmtTime(d){ return new Date(d).toLocaleTimeString('ar',{hour:'numeric',minute:'2-digit'}); }
+function fmtDay(d){
+  const x=new Date(d), now=new Date();
+  if(x.toDateString()===now.toDateString()) return fmtTime(d);
+  const y=new Date(now-864e5); if(x.toDateString()===y.toDateString()) return 'أمس';
+  return x.toLocaleDateString('ar',{day:'numeric',month:'numeric',year:'2-digit'});
+}
+
+/* ===== الدخول والتسجيل ===== */
+function toggleAuth(){
+  isRegister=!isRegister;
+  $('regName').classList.toggle('hidden',!isRegister);
+  $('authBtn').textContent = isRegister ? 'إنشاء الحساب' : 'دخول';
+  $('authToggle').textContent = isRegister ? 'عندك حساب؟ سجل دخولك' : 'ما عندك حساب؟ أنشئ حساب جديد';
+  $('authSub').textContent = isRegister ? 'أنشئ حسابك باسم ورمز تحفظهم' : 'سجل دخولك عشان تكلم أهلك وأصحابك';
+  $('authErr').textContent='';
+}
+async function doAuth(){
+  const username=$('username').value.trim().toLowerCase(), pin=$('pin').value.trim();
+  const err=$('authErr'); err.textContent='';
+  if(!username||!pin){ err.textContent='اكتب اسم الدخول والرمز'; return; }
+  $('authBtn').disabled=true;
+  try{
+    if(isRegister){
+      const display=$('regName').value.trim()||username;
+      const {data:exist}=await db.from('profiles').select('id').eq('username',username).maybeSingle();
+      if(exist){ err.textContent='اسم الدخول ذا مستخدم، اختر غيره'; return; }
+      const {data,error}=await db.from('profiles')
+        .insert({name:username,username:username,display_name:display,pin:pin,role:'user'})
+        .select().single();
+      if(error) throw error;
+      me=data;
+    }else{
+      const {data,error}=await db.from('profiles').select('*')
+        .eq('username',username).eq('pin',pin).maybeSingle();
+      if(error) throw error;
+      if(!data){ err.textContent='اسم الدخول أو الرمز غلط'; return; }
+      me=data;
+    }
+    localStorage.setItem('kallimni_user',JSON.stringify({u:username,p:pin}));
+    await startApp();
+  }catch(e){ err.textContent='صار خطأ: '+e.message; }
+  finally{ $('authBtn').disabled=false; }
+}
+async function autoLogin(){
+  try{
+    const saved=JSON.parse(localStorage.getItem('kallimni_user')||'null');
+    if(!saved) return;
+    const {data}=await db.from('profiles').select('*').eq('username',saved.u).eq('pin',saved.p).maybeSingle();
+    if(data){ me=data; await startApp(); }
+  }catch(e){}
+}
+function logout(){
+  if(me) db.from('profiles').update({is_online:false,last_seen:new Date().toISOString()}).eq('id',me.id).then(()=>{});
+  localStorage.removeItem('kallimni_user'); location.reload();
+}
+
+/* ===== تشغيل التطبيق ===== */
+async function startApp(){
+  $('auth').classList.add('hidden'); $('app').classList.remove('hidden');
+  $('myAvatar').innerHTML=avatarHTML(me,'sm');
+  $('myName').textContent=me.display_name||me.name;
+  await loadAll();
+  await db.from('profiles').update({is_online:true,last_seen:new Date().toISOString()}).eq('id',me.id);
+  setInterval(()=>{ if(me) db.from('profiles').update({is_online:true,last_seen:new Date().toISOString()}).eq('id',me.id).then(()=>{}); },30000);
+  if('Notification' in window && Notification.permission==='default') Notification.requestPermission();
+  db.channel('kallimni')
+    .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>onNewMessage(p.new))
+    .on('postgres_changes',{event:'UPDATE',schema:'public',table:'messages'},p=>{
+      const i=allMessages.findIndex(m=>m.id===p.new.id);
+      if(i>-1){ allMessages[i]=p.new; renderMsgs(); renderList(); }
+    })
+    .on('postgres_changes',{event:'*',schema:'public',table:'profiles'},()=>loadProfiles())
+    .on('postgres_changes',{event:'*',schema:'public',table:'statuses'},()=>loadStatuses())
+    .on('postgres_changes',{event:'*',schema:'public',table:'groups'},()=>loadGroups())
+    .subscribe();
+}
+async function loadAll(){ await loadProfiles(); await loadGroups(); await loadMessages(); await loadStatuses(); renderList(); }
+async function loadProfiles(){
+  const {data}=await db.from('profiles').select('*').order('display_name');
+  profiles={}; (data||[]).forEach(p=>profiles[p.id]=p);
+  if(me && profiles[me.id]) me=profiles[me.id];
+  renderList(); updateChatHead();
+}
+async function loadGroups(){
+  const {data:g}=await db.from('groups').select('*').order('created_at',{ascending:false});
+  const {data:m}=await db.from('group_members').select('*');
+  members=m||[];
+  const myGroupIds=new Set(members.filter(x=>x.user_id===me.id).map(x=>x.group_id));
+  groups=(g||[]).filter(x=>myGroupIds.has(x.id));
+  renderList();
+}
+async function loadMessages(){
+  const {data}=await db.from('messages').select('*').order('created_at',{ascending:true}).limit(2000);
+  allMessages=(data||[]).filter(m=>m.sender_id===me.id||m.receiver_id===me.id||m.group_id);
+  renderList(); renderMsgs();
+}
+async function loadStatuses(){
+  const {data}=await db.from('statuses').select('*')
+    .gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false});
+  statuses=data||[]; if(tab==='status') renderList();
+}
+function onNewMessage(m){
+  if(allMessages.some(x=>x.id===m.id)) return;
+  const relevant = m.sender_id===me.id||m.receiver_id===me.id||(m.group_id&&groups.some(g=>g.id===m.group_id));
+  if(!relevant) return;
+  allMessages.push(m);
+  const inThisChat = current && ((current.kind==='user'&&!m.group_id&&(m.sender_id===current.id||m.receiver_id===current.id))
+    || (current.kind==='group'&&m.group_id===current.id));
+  if(m.sender_id!==me.id){
+    const sender=profiles[m.sender_id];
+    const title=sender?(sender.display_name||sender.name):'رسالة جديدة';
+    const body=m.type==='image'?'📷 صورة':m.type==='audio'?'🎤 رسالة صوتية':(m.content||'');
+    if(!inThisChat){
+      toast(title+': '+body);
+      if('Notification' in window && Notification.permission==='granted' && document.hidden)
+        new Notification('كلمني أبو حور: '+title,{body:body});
+      try{ new Audio('data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YU'+'A'.repeat(40)).play(); }catch(e){}
+    }
+    if(inThisChat) markRead();
+  }
+  renderList(); renderMsgs();
+}
+
+/* ===== القوائم ===== */
+function setTab(t){
+  tab=t;
+  $('tabChats').classList.toggle('on',t==='chats');
+  $('tabStatus').classList.toggle('on',t==='status');
+  $('tabPeople').classList.toggle('on',t==='people');
+  renderList();
+}
+function messagedUserIds(){
+  const s=new Set();
+  allMessages.forEach(m=>{ if(!m.group_id){ if(m.sender_id===me.id)s.add(m.receiver_id); if(m.receiver_id===me.id)s.add(m.sender_id);} });
+  s.delete(me.id); return s;
+}
+function lastMsgFor(kind,id){
+  const ms=allMessages.filter(m=>kind==='group'?m.group_id===id:(!m.group_id&&((m.sender_id===id&&m.receiver_id===me.id)||(m.sender_id===me.id&&m.receiver_id===id))));
+  return ms[ms.length-1];
+}
+function unreadFor(kind,id){
+  return allMessages.filter(m=>m.sender_id!==me.id&&!m.is_read&&(kind==='group'?m.group_id===id:(!m.group_id&&m.sender_id===id&&m.receiver_id===me.id))).length;
+}
+function preview(m){
+  if(!m) return '';
+  const who=m.sender_id===me.id?'أنت: ':(m.group_id&&profiles[m.sender_id]?((profiles[m.sender_id].display_name||profiles[m.sender_id].name)+': '):'');
+  if(m.type==='image') return who+'📷 صورة';
+  if(m.type==='audio') return who+'🎤 رسالة صوتية';
+  return who+(m.content||'');
+}
+function renderList(){
+  if(!me) return;
+  const q=($('search').value||'').trim().toLowerCase();
+  const box=$('list');
+  if(tab==='people'){
+    const people=Object.values(profiles).filter(p=>p.id!==me.id)
+      .filter(p=>!q||(p.display_name||'').toLowerCase().includes(q)||(p.username||'').includes(q));
+    box.innerHTML=people.length?people.map(p=>`
+      <div class="row" onclick="openChat('user','${p.id}')">
+        <div>${avatarHTML(p)}${p.is_online?'<div class="dot"></div>':''}</div>
+        <div class="grow"><div class="name">${esc(p.display_name||p.name)}</div>
+        <div class="last">${esc(p.about||'@'+(p.username||''))}</div></div>
+      </div>`).join('')
+      :'<div class="empty">ما في أشخاص بعد<br>خلي أهلك ينشئون حسابات ويظهرون هنا</div>';
+    return;
+  }
+  if(tab==='status'){ renderStatuses(box); return; }
+  // المحادثات
+  let items=[];
+  messagedUserIds().forEach(id=>{ if(profiles[id]) items.push({kind:'user',id:id,name:profiles[id].display_name||profiles[id].name,last:lastMsgFor('user',id)}); });
+  groups.forEach(g=>items.push({kind:'group',id:g.id,name:g.name,last:lastMsgFor('group',g.id)}));
+  items=items.filter(i=>!q||i.name.toLowerCase().includes(q));
+  items.sort((a,b)=>new Date(b.last?b.last.created_at:0)-new Date(a.last?a.last.created_at:0));
+  box.innerHTML=items.length?items.map(i=>{
+    const un=unreadFor(i.kind,i.id);
+    const av=i.kind==='group'?`<div class="avatar">👥</div>`:avatarHTML(profiles[i.id]);
+    return `<div class="row" onclick="openChat('${i.kind}','${i.id}')">${av}
+      <div class="grow"><div class="name">${esc(i.name)}</div>
+      <div class="last">${esc(preview(i.last))}</div></div>
+      <div class="time">${i.last?fmtDay(i.last.created_at):''}<br>${un?`<span class="badge">${un}</span>`:''}</div>
+    </div>`;
+  }).join('')
+  :'<div class="empty">ما في محادثات بعد<br>اضغط ✏️ أو روح لتبويب الأشخاص وكلم أحد</div>';
+}
+function renderStatuses(box){
+  const mine=statuses.filter(s=>s.user_id===me.id);
+  const others={};
+  statuses.filter(s=>s.user_id!==me.id).forEach(s=>{ (others[s.user_id]=others[s.user_id]||[]).push(s); });
+  let html=`<div class="row" onclick="addStatus()">
+    <div class="${mine.length?'status-ring':''}">${avatarHTML(me)}</div>
+    <div class="grow"><div class="name">حالتي</div>
+    <div class="last">${mine.length?mine.length+' حالة، اضغط للإضافة':'اضغط لإضافة حالة تختفي بعد 24 ساعة'}</div></div>
+    <div style="font-size:24px;color:var(--accent2)">⊕</div></div>`;
+  const ids=Object.keys(others);
+  html+=ids.length?ids.map(id=>{ const p=profiles[id]; if(!p)return'';
+    return `<div class="row" onclick="viewStatus('${id}')">
+      <div class="status-ring">${avatarHTML(p)}</div>
+      <div class="grow"><div class="name">${esc(p.display_name||p.name)}</div>
+      <div class="last">${fmtDay(others[id][0].created_at)} ${fmtTime(others[id][0].created_at)}</div></div></div>`;
+  }).join(''):'<div class="empty">ما في حالات من أحد بعد</div>';
+  box.innerHTML=html;
+}
+
+/* ===== المحادثة ===== */
+function openChat(kind,id){
+  current={kind,id};
+  document.body.classList.add('in-chat');
+  $('welcome').classList.add('hidden');
+  $('chatView').classList.remove('hidden');
+  updateChatHead(); renderMsgs(); markRead(); renderList();
+}
+function closeChat(){ current=null; document.body.classList.remove('in-chat'); renderList(); }
+function updateChatHead(){
+  if(!current) return;
+  if(current.kind==='user'){
+    const p=profiles[current.id]; if(!p)return;
+    $('chatAvatar').innerHTML=avatarHTML(p,'sm');
+    $('chatName').textContent=p.display_name||p.name;
+    $('chatSub').textContent=p.is_online?'متصل الآن':(p.last_seen?'آخر ظهور '+fmtDay(p.last_seen)+' '+fmtTime(p.last_seen):'');
+  }else{
+    const g=groups.find(x=>x.id===current.id); if(!g)return;
+    $('chatAvatar').innerHTML='<div class="avatar sm">👥</div>';
+    $('chatName').textContent=g.name;
+    const names=members.filter(m=>m.group_id===g.id).map(m=>profiles[m.user_id]?(profiles[m.user_id].display_name||profiles[m.user_id].name):'').filter(Boolean);
+    $('chatSub').textContent=names.join('، ');
+  }
+}
+async function markRead(){
+  if(!current) return;
+  let q=db.from('messages').update({is_read:true}).eq('is_read',false).neq('sender_id',me.id);
+  q = current.kind==='group' ? q.eq('group_id',current.id) : q.eq('sender_id',current.id).eq('receiver_id',me.id);
+  await q;
+  allMessages.forEach(m=>{ if(m.sender_id!==me.id && (current.kind==='group'?m.group_id===current.id:m.sender_id===current.id)) m.is_read=true; });
+}
+function renderMsgs(){
+  if(!current) return;
+  const ms=allMessages.filter(m=>current.kind==='group'?m.group_id===current.id
+    :(!m.group_id&&((m.sender_id===current.id&&m.receiver_id===me.id)||(m.sender_id===me.id&&m.receiver_id===current.id))));
+  let html='', lastDay='';
+  ms.forEach(m=>{
+    const day=new Date(m.created_at).toDateString();
+    if(day!==lastDay){ lastDay=day; html+=`<div class="day">${fmtDay(m.created_at)==fmtTime(m.created_at)?'اليوم':fmtDay(m.created_at)}</div>`; }
+    const mine=m.sender_id===me.id;
+    let body='';
+    if(current.kind==='group'&&!mine&&profiles[m.sender_id])
+      body+=`<div class="sender">${esc(profiles[m.sender_id].display_name||profiles[m.sender_id].name)}</div>`;
+    if(m.type==='image') body+=`<img src="${esc(m.media_url)}" onclick="window.open('${esc(m.media_url)}')">`;
+    else if(m.type==='audio') body+=`<audio controls src="${esc(m.media_url)}"></audio>`;
+    else body+=esc(m.content||'').replace(/\n/g,'<br>');
+    const ticks=mine?` <span class="ticks">${m.is_read?'✓✓':'✓'}</span>`:'';
+    html+=`<div class="bubble ${mine?'mine':'theirs'}">${body}<div class="meta">${fmtTime(m.created_at)}${ticks}</div></div>`;
+  });
+  const box=$('msgs'); box.innerHTML=html||'<div class="empty">ابدأ المحادثة، قل السلام عليكم 👋</div>';
+  box.scrollTop=box.scrollHeight;
+}
+function autoGrow(el){
+  el.style.height='auto'; el.style.height=Math.min(el.scrollHeight,120)+'px';
+  $('sendBtn').textContent=el.value.trim()?'➤':'🎤';
+}
+$('msgInput').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); sendText(); }
+});
+async function insertMessage(fields){
+  const row={sender_id:me.id,type:'text',...fields};
+  if(current.kind==='group') row.group_id=current.id; else row.receiver_id=current.id;
+  const {data,error}=await db.from('messages').insert(row).select().single();
+  if(error){ toast('ما انرسلت: '+error.message); return null; }
+  if(!allMessages.some(m=>m.id===data.id)) allMessages.push(data);
+  renderMsgs(); renderList();
+  return data;
+}
+async function sendText(){
+  const inp=$('msgInput'), text=inp.value.trim();
+  if(!text||!current) return;
+  inp.value=''; autoGrow(inp);
+  await insertMessage({type:'text',content:text});
+}
+async function uploadFile(file,ext){
+  const path=me.id+'/'+Date.now()+'.'+ext;
+  const {error}=await db.storage.from('media').upload(path,file);
+  if(error) throw error;
+  return db.storage.from('media').getPublicUrl(path).data.publicUrl;
+}
+async function sendImage(input){
+  const file=input.files[0]; input.value='';
+  if(!file||!current) return;
+  toast('جاري إرسال الصورة...');
+  try{
+    const url=await uploadFile(file,(file.name.split('.').pop()||'jpg'));
+    await insertMessage({type:'image',media_url:url,media_type:'image'});
+  }catch(e){ toast('ما انرسلت الصورة: '+e.message); }
+}
+async function sendOrRecord(){
+  if($('msgInput').value.trim()){ sendText(); return; }
+  if(recorder && recorder.state==='recording'){ recorder.stop(); return; }
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    recChunks=[]; recorder=new MediaRecorder(stream);
+    recorder.ondataavailable=e=>recChunks.push(e.data);
+    recorder.onstop=async()=>{
+      stream.getTracks().forEach(t=>t.stop());
+      $('sendBtn').classList.remove('rec'); $('sendBtn').textContent='🎤';
+      const blob=new Blob(recChunks,{type:recorder.mimeType||'audio/webm'});
+      if(blob.size<800){ toast('الصوت قصير مرة'); return; }
+      toast('جاري إرسال الصوت...');
+      try{
+        const url=await uploadFile(blob,'webm');
+        await insertMessage({type:'audio',media_url:url,media_type:'audio'});
+      }catch(e){ toast('ما انرسل الصوت: '+e.message); }
+    };
+    recorder.start();
+    $('sendBtn').classList.add('rec'); $('sendBtn').textContent='⏹';
+    toast('يسجل الحين... اضغط مرة ثانية للإرسال');
+  }catch(e){ toast('اسمح للمتصفح باستخدام الميكروفون'); }
+}
+
+/* ===== المجموعات ===== */
+let groupPick=new Set();
+function openGroup(){
+  groupPick=new Set();
+  const ids=[...messagedUserIds()].filter(id=>profiles[id]);
+  showSheet(`
+    <h2>👥 مجموعة جديدة</h2>
+    <input class="field" id="groupName" placeholder="اسم المجموعة">
+    <label class="lbl">اختر الأعضاء من اللي كلمتهم قبل:</label>
+    ${ids.length?ids.map(id=>{const p=profiles[id];return`
+      <div class="row" onclick="togglePick('${id}',this)">${avatarHTML(p)}
+      <div class="grow"><div class="name">${esc(p.display_name||p.name)}</div></div>
+      <div class="check"></div></div>`;}).join('')
+      :'<div class="empty">كلم أشخاص أول، وبعدها تقدر تضيفهم لمجموعة</div>'}
+    <button class="btn" style="margin-top:16px" onclick="createGroup()">إنشاء المجموعة</button>`);
+}
+function togglePick(id,row){
+  const c=row.querySelector('.check');
+  if(groupPick.has(id)){ groupPick.delete(id); c.classList.remove('on'); c.textContent=''; }
+  else{ groupPick.add(id); c.classList.add('on'); c.textContent='✓'; }
+}
+async function createGroup(){
+  const name=$('groupName').value.trim();
+  if(!name){ toast('اكتب اسم المجموعة'); return; }
+  if(!groupPick.size){ toast('اختر عضو واحد على الأقل'); return; }
+  const {data:g,error}=await db.from('groups').insert({name:name,created_by:me.id}).select().single();
+  if(error){ toast('صار خطأ: '+error.message); return; }
+  const rows=[me.id,...groupPick].map(uid=>({group_id:g.id,user_id:uid}));
+  const {error:e2}=await db.from('group_members').insert(rows);
+  if(e2){ toast('صار خطأ: '+e2.message); return; }
+  closeSheet(); await loadGroups();
+  toast('انشأت المجموعة ✅');
+  openChat('group',g.id);
+}
+
+/* ===== الحالات ===== */
+function addStatus(){
+  showSheet(`
+    <h2>⊕ حالة جديدة</h2>
+    <p style="color:var(--sub);margin-bottom:12px">تختفي تلقائي بعد 24 ساعة</p>
+    <textarea class="field" id="statusText" rows="3" placeholder="اكتب حالتك..."></textarea>
+    <button class="btn" onclick="postStatusText()">نشر الحالة</button>
+    <button class="btn" style="background:var(--accent2);margin-top:10px" onclick="document.getElementById('statusFile').click()">📷 نشر صورة كحالة</button>
+    <input type="file" id="statusFile" accept="image/*" class="hidden" onchange="postStatusImage(this)">`);
+}
+async function postStatusText(){
+  const t=$('statusText').value.trim();
+  if(!t){ toast('اكتب شي أول'); return; }
+  const {error}=await db.from('statuses').insert({user_id:me.id,type:'text',content:t});
+  if(error){ toast('صار خطأ: '+error.message); return; }
+  closeSheet(); await loadStatuses(); toast('اننشرت حالتك ✅');
+}
+async function postStatusImage(input){
+  const file=input.files[0]; if(!file)return;
+  toast('جاري نشر الصورة...');
+  try{
+    const url=await uploadFile(file,(file.name.split('.').pop()||'jpg'));
+    const {error}=await db.from('statuses').insert({user_id:me.id,type:'image',media_url:url});
+    if(error) throw error;
+    closeSheet(); await loadStatuses(); toast('اننشرت حالتك ✅');
+  }catch(e){ toast('صار خطأ: '+e.message); }
+}
+function viewStatus(userId){
+  const list=statuses.filter(s=>s.user_id===userId);
+  const p=profiles[userId];
+  showSheet(`<h2>${esc(p?p.display_name||p.name:'')}</h2>`+list.map(s=>
+    s.type==='image'
+      ?`<img src="${esc(s.media_url)}" style="width:100%;border-radius:12px;margin-bottom:12px">`
+      :`<div style="background:var(--accent);color:#fff;border-radius:12px;padding:34px 18px;text-align:center;font-size:21px;margin-bottom:12px">${esc(s.content||'')}</div>`
+  ).join(''));
+}
+
+/* ===== الإعدادات والملف الشخصي ===== */
+function openSettings(){
+  const theme=document.body.dataset.theme;
+  const fs=localStorage.getItem('kallimni_fs')||16;
+  showSheet(`
+    <h2>⚙️ الإعدادات</h2>
+    <div style="text-align:center">${avatarHTML(me,'lg')}
+      <button class="link" onclick="document.getElementById('avatarFile').click()">تغيير الصورة الشخصية</button>
+      <input type="file" id="avatarFile" accept="image/*" class="hidden" onchange="changeAvatar(this)">
+    </div>
+    <label class="lbl">اسمك اللي يظهر للناس</label>
+    <input class="field" id="setName" value="${esc(me.display_name||me.name||'')}">
+    <label class="lbl">حالتك التعريفية</label>
+    <input class="field" id="setAbout" value="${esc(me.about||'')}">
+    <button class="btn" onclick="saveProfile()">حفظ</button>
+    <label class="lbl">لون التطبيق</label>
+    <div class="theme-row">
+      <button class="theme-opt ${theme==='white'?'on':''}" onclick="applyTheme('white');openSettings()"><div class="sw" style="background:#ffffff"></div>أبيض</button>
+      <button class="theme-opt ${theme==='black'?'on':''}" onclick="applyTheme('black');openSettings()"><div class="sw" style="background:#111b21"></div>أسود</button>
+      <button class="theme-opt ${theme==='pink'?'on':''}" onclick="applyTheme('pink');openSettings()"><div class="sw" style="background:#ffb7d5"></div>وردي</button>
+    </div>
+    <label class="lbl">حجم الخط</label>
+    <select class="field" onchange="setFont(this.value)">
+      <option value="14" ${fs==14?'selected':''}>صغير</option>
+      <option value="16" ${fs==16?'selected':''}>متوسط</option>
+      <option value="18" ${fs==18?'selected':''}>كبير</option>
+      <option value="20" ${fs==20?'selected':''}>كبير مرة</option>
+    </select>
+    <button class="btn" style="background:var(--accent2)" onclick="enableNotifs()">🔔 تفعيل الإشعارات</button>
+    <button class="btn" style="background:#d32f2f;margin-top:10px" onclick="logout()">تسجيل الخروج</button>
+    <p style="text-align:center;color:var(--sub);margin-top:16px">كلمني أبو حور • com.kallimni.abuhor</p>`);
+}
+function setFont(v){ localStorage.setItem('kallimni_fs',v); document.documentElement.style.setProperty('--fs',v+'px'); }
+async function saveProfile(){
+  const display_name=$('setName').value.trim(), about=$('setAbout').value.trim();
+  const {error}=await db.from('profiles').update({display_name,about}).eq('id',me.id);
+  if(error){ toast('صار خطأ: '+error.message); return; }
+  me.display_name=display_name; me.about=about;
+  $('myName').textContent=display_name;
+  toast('انحفظ ✅'); closeSheet(); loadProfiles();
+}
+async function changeAvatar(input){
+  const file=input.files[0]; if(!file)return;
+  toast('جاري رفع الصورة...');
+  try{
+    const url=await uploadFile(file,(file.name.split('.').pop()||'jpg'));
+    const {error}=await db.from('profiles').update({avatar_url:url}).eq('id',me.id);
+    if(error) throw error;
+    me.avatar_url=url; $('myAvatar').innerHTML=avatarHTML(me,'sm');
+    toast('تغيرت صورتك ✅'); openSettings(); loadProfiles();
+  }catch(e){ toast('صار خطأ: '+e.message); }
+}
+async function enableNotifs(){
+  if(!('Notification' in window)){ toast('متصفحك ما يدعم الإشعارات'); return; }
+  const r=await Notification.requestPermission();
+  toast(r==='granted'?'الإشعارات مفعلة ✅':'ما انسمح بالإشعارات، فعّلها من إعدادات المتصفح');
+}
+
+/* ===== النوافذ ===== */
+function showSheet(html){
+  $('modalWrap').innerHTML=`<div class="modal" onclick="if(event.target===this)closeSheet()"><div class="sheet">${html}</div></div>`;
+}
+function closeSheet(){ $('modalWrap').innerHTML=''; }
+
+autoLogin();
+</script>
+</body>
+</html>
