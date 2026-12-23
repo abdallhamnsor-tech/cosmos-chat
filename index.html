@@ -100,6 +100,8 @@ select.field{appearance:none}
 #viewer{position:fixed;inset:0;background:#000;z-index:60;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}
 #viewer img{max-width:100%;max-height:100%;transition:transform .15s}
 #viewerX{position:absolute;top:14px;left:14px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:22px;z-index:2}
+.code-toggle{display:flex;align-items:center;gap:10px;text-align:right;font-weight:700;margin-bottom:12px;cursor:pointer;line-height:1.6}
+.code-toggle input{width:22px;height:22px;flex:none;accent-color:var(--accent2)}
 </style>
 </head>
 <body data-theme="white">
@@ -113,6 +115,10 @@ select.field{appearance:none}
     <input class="field hidden" id="regName" placeholder="اسمك اللي يظهر للناس">
     <input class="field" id="username" placeholder="اسم الدخول (إنجليزي بدون مسافات)" autocomplete="username">
     <input class="field" id="pin" type="password" inputmode="numeric" placeholder="الرمز السري" autocomplete="current-password">
+    <div id="regCodeWrap" class="hidden">
+      <label class="code-toggle"><input type="checkbox" id="regCodeEnabled" onchange="toggleRegCode()"> لا يمكن لأحد مراسلتك إلا بعد إدخال كود المحادثة</label>
+      <input class="field hidden" id="regContactCode" placeholder="ادخل كود المحادثة">
+    </div>
     <button class="btn" id="authBtn" onclick="doAuth()">دخول</button>
     <br><button class="link" id="authToggle" onclick="toggleAuth()">ما عندك حساب؟ أنشئ حساب جديد</button>
   </div>
@@ -197,9 +203,13 @@ function fmtDay(d){
 }
 function isOnline(p){ return p && p.last_seen && (Date.now()-new Date(p.last_seen).getTime()) < 70000; }
 
+function toggleRegCode(){
+  $('regContactCode').classList.toggle('hidden',!$('regCodeEnabled').checked);
+}
 function toggleAuth(){
   isRegister=!isRegister;
   $('regName').classList.toggle('hidden',!isRegister);
+  $('regCodeWrap').classList.toggle('hidden',!isRegister);
   $('authBtn').textContent = isRegister ? 'إنشاء الحساب' : 'دخول';
   $('authToggle').textContent = isRegister ? 'عندك حساب؟ سجل دخولك' : 'ما عندك حساب؟ أنشئ حساب جديد';
   $('authSub').textContent = isRegister ? 'أنشئ حسابك باسم ورمز تحفظهم' : 'سجل دخولك عشان تكلم أهلك وأصحابك';
@@ -213,10 +223,13 @@ async function doAuth(){
   try{
     if(isRegister){
       const display=$('regName').value.trim()||username;
+      const code_enabled=$('regCodeEnabled').checked;
+      const contact_code=$('regContactCode').value.trim();
+      if(code_enabled && !contact_code){ err.textContent='ادخل كود المحادثة أو ألغي التفعيل'; return; }
       const {data:exist}=await db.from('profiles').select('id').eq('username',username).maybeSingle();
       if(exist){ err.textContent='اسم الدخول ذا مستخدم، اختر غيره'; return; }
       const {data,error}=await db.from('profiles')
-        .insert({name:username,username:username,display_name:display,pin:pin,role:'user'})
+        .insert({name:username,username:username,display_name:display,pin:pin,role:'user',code_enabled:code_enabled,contact_code:code_enabled?contact_code:null})
         .select().single();
       if(error) throw error;
       me=data;
@@ -353,15 +366,19 @@ function renderList(){
   const q=($('search').value||'').trim().toLowerCase();
   const box=$('list');
   if(tab==='people'){
+    if(!q){
+      box.innerHTML='<div class="empty">🔒 للخصوصية ما يظهر أحد هنا<br>ابحث عن صاحبك باسمه المضبوط فوق<br>اسم الدخول أو اسمه كامل مثل ما هو</div>';
+      return;
+    }
     const people=Object.values(profiles).filter(p=>p.id!==me.id)
-      .filter(p=>!q||(p.display_name||'').toLowerCase().includes(q)||(p.username||'').includes(q));
+      .filter(p=>(p.display_name||'').trim().toLowerCase()===q||(p.username||'').toLowerCase()===q);
     box.innerHTML=people.length?people.map(p=>`
-      <div class="row" onclick="openChat('user','${p.id}')">
+      <div class="row" onclick="tryOpenUser('${p.id}')">
         <div>${avatarHTML(p)}${isOnline(p)?'<div class="dot"></div>':''}</div>
         <div class="grow"><div class="name">${esc(p.display_name||p.name)}</div>
-        <div class="last">${esc(p.about||'@'+(p.username||''))}</div></div>
+        <div class="last">${p.code_enabled?'🔒 يحتاج كود محادثة':esc(p.about||'@'+(p.username||''))}</div></div>
       </div>`).join('')
-      :'<div class="empty">ما في أشخاص بعد<br>خلي أهلك ينشئون حسابات ويظهرون هنا</div>';
+      :'<div class="empty">ما لقينا أحد بهذا الاسم<br>تأكد إن الاسم مضبوط كامل مثل ما هو</div>';
     return;
   }
   if(tab==='status'){ renderStatuses(box); return; }
@@ -379,12 +396,29 @@ function renderList(){
       <div class="time">${i.last?fmtDay(i.last.created_at):''}<br>${un?`<span class="badge">${un}</span>`:''}</div>
     </div>`;
   }).join('')
-  :'<div class="empty">ما في محادثات بعد<br>اضغط ✏️ أو روح لتبويب الأشخاص وكلم أحد</div>';
+  :'<div class="empty">ما في محادثات بعد<br>اضغط ✏️ وابحث عن صاحبك باسمه المضبوط</div>';
+}
+function tryOpenUser(id){
+  const p=profiles[id]; if(!p) return;
+  if(messagedUserIds().has(id) || !p.code_enabled){ openChat('user',id); return; }
+  showSheet(`
+    <h2>🔒 ${esc(p.display_name||p.name)}</h2>
+    <p style="color:var(--sub);margin-bottom:12px">ذا الشخص مفعل كود المحادثة، ادخل الكود اللي عطاك إياه عشان تكلمه</p>
+    <input class="field" id="enterContactCode" placeholder="ادخل كود المحادثة">
+    <button class="btn" onclick="checkContactCode('${id}')">دخول المحادثة</button>`);
+}
+function checkContactCode(id){
+  const p=profiles[id]; if(!p) return;
+  const code=$('enterContactCode').value.trim();
+  if(code !== (p.contact_code||'')){ toast('الكود غلط'); return; }
+  closeSheet();
+  openChat('user',id);
 }
 function renderStatuses(box){
+  const known=messagedUserIds();
   const mine=statuses.filter(s=>s.user_id===me.id);
   const others={};
-  statuses.filter(s=>s.user_id!==me.id).forEach(s=>{ (others[s.user_id]=others[s.user_id]||[]).push(s); });
+  statuses.filter(s=>s.user_id!==me.id && known.has(s.user_id)).forEach(s=>{ (others[s.user_id]=others[s.user_id]||[]).push(s); });
   let html=`<div class="row" onclick="${mine.length?`viewStatus('${me.id}')`:'addStatus()'}">
     <div class="${mine.length?'status-ring':''}">${avatarHTML(me)}</div>
     <div class="grow"><div class="name">حالتي</div>
@@ -707,6 +741,8 @@ function openSettings(){
     <input class="field" id="setName" value="${esc(me.display_name||me.name||'')}">
     <label class="lbl">حالتك التعريفية</label>
     <input class="field" id="setAbout" value="${esc(me.about||'')}">
+    <label class="code-toggle"><input type="checkbox" id="setCodeEnabled" ${me.code_enabled?'checked':''} onchange="toggleSetCode()"> لا يمكن لأحد مراسلتك إلا بعد إدخال كود المحادثة</label>
+    <input class="field ${me.code_enabled?'':'hidden'}" id="setContactCode" placeholder="ادخل كود المحادثة" value="${esc(me.contact_code||'')}">
     <button class="btn" onclick="saveProfile()">حفظ</button>
     <label class="lbl">لون التطبيق</label>
     <div class="theme-row">
@@ -725,12 +761,18 @@ function openSettings(){
     <button class="btn" style="background:#d32f2f;margin-top:10px" onclick="logout()">تسجيل الخروج</button>
     <p style="text-align:center;color:var(--sub);margin-top:16px">كلمني • com.kallimni.abuhor</p>`);
 }
+function toggleSetCode(){
+  $('setContactCode').classList.toggle('hidden',!$('setCodeEnabled').checked);
+}
 function setFont(v){ localStorage.setItem('kallimni_fs',v); document.documentElement.style.setProperty('--fs',v+'px'); }
 async function saveProfile(){
   const display_name=$('setName').value.trim(), about=$('setAbout').value.trim();
-  const {error}=await db.from('profiles').update({display_name,about}).eq('id',me.id);
+  const code_enabled=$('setCodeEnabled').checked;
+  const contact_code=$('setContactCode').value.trim();
+  if(code_enabled && !contact_code){ toast('ادخل كود المحادثة أو ألغي التفعيل'); return; }
+  const {error}=await db.from('profiles').update({display_name,about,code_enabled:code_enabled,contact_code:code_enabled?contact_code:null}).eq('id',me.id);
   if(error){ toast('صار خطأ: '+error.message); return; }
-  me.display_name=display_name; me.about=about;
+  me.display_name=display_name; me.about=about; me.code_enabled=code_enabled; me.contact_code=code_enabled?contact_code:null;
   $('myName').textContent=display_name;
   toast('انحفظ ✅'); closeSheet(); loadProfiles();
 }
