@@ -783,15 +783,7 @@ function handleBack(){
   if($('modalWrap').innerHTML){ closeSheet(); return true; }
   if(document.body.classList.contains('in-chat')){ closeChat(); return true; }
   if(tab!=='chats'){ setTab('chats'); return true; }
-  const now=Date.now();
-  if(now-(window._lastBack||0)<2000){
-    toast('تم الخروج من التطبيق');
-    if(window.AndroidApp && AndroidApp.exitApp) AndroidApp.exitApp();
-    return false;
-  }
-  window._lastBack=now;
-  toast('اضغط رجوع مرة ثانية للخروج');
-  return true;
+  return false;
 }
 
 autoLogin();
