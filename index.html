@@ -79,9 +79,9 @@ body.in-app .back-btn{display:none}
 .ticks{color:#53bdeb;font-weight:700}
 .day{align-self:center;background:var(--panel);color:var(--sub);padding:5px 13px;border-radius:8px;font-size:13px;box-shadow:0 1px 1px rgba(0,0,0,.12);margin:8px 0;flex:none}
 .composer{display:flex;align-items:flex-end;gap:7px;padding:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom));background:transparent;flex:none}
-.composer .box{flex:1;display:flex;align-items:center;background:var(--input);border-radius:26px;padding:4px 8px;gap:2px;min-width:0}
-#msgInput{flex:1;border:none;outline:none;background:none;padding:10px 6px;resize:none;max-height:120px;min-width:0}
-.send{width:50px;height:50px;border-radius:50%;background:var(--accent2);color:#fff;font-size:22px;flex:none;display:flex;align-items:center;justify-content:center}
+.composer .box{flex:1;display:flex;align-items:center;background:var(--input);border-radius:26px;padding:4px 8px;gap:2px;min-width:0;min-height:52px;max-height:132px}
+#msgInput{flex:1;border:none;outline:none;background:none;padding:10px 6px;resize:none;height:44px;max-height:120px;min-width:0;line-height:1.4}
+.send{width:50px;height:50px;min-width:50px;min-height:50px;max-width:50px;max-height:50px;border-radius:50%;background:var(--accent2);color:#fff;font-size:22px;flex:none;display:flex;align-items:center;justify-content:center}
 .send.rec{background:#d32f2f;animation:pulse 1s infinite}
 @keyframes pulse{50%{transform:scale(1.12)}}
 .welcome{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--sub);padding:24px;gap:10px;min-height:0}
@@ -185,6 +185,7 @@ let savedChats = {};
 let current = null;
 let tab = 'chats', isRegister = false, recorder = null, recChunks = [];
 let lastLongPress = 0;
+let lastMsgTime = null, realtimeChannel = null, reconnectTimer = null, pollCount = 0, polling = false;
 const $ = id => document.getElementById(id);
 const esc = s => (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('show'); setTimeout(()=>el.classList.remove('show'),2600); }
@@ -194,7 +195,6 @@ document.documentElement.style.setProperty('--fs',(localStorage.getItem('kallimn
 if(window.AndroidApp) document.body.classList.add('in-app');
 function hiddenMsgIds(){ try{ return new Set(JSON.parse(localStorage.getItem('kallimni_hidden_msgs_'+me.id)||'[]')); }catch(e){ return new Set(); } }
 function clearedChats(){ try{ return JSON.parse(localStorage.getItem('kallimni_cleared_'+me.id)||'{}'); }catch(e){ return {}; } }
-function chatKeyOf(m){ if(m.group_id) return 'group:'+m.group_id; return 'user:'+(m.sender_id===me.id?m.receiver_id:m.sender_id); }
 function visibleMessages(){
   const hidden=hiddenMsgIds(), cleared=clearedChats();
   return allMessages.filter(m=>{
@@ -318,18 +318,9 @@ async function cleanupOld(){
     }
   }catch(e){}
 }
-async function startApp(){
-  $('auth').classList.add('hidden'); $('app').classList.remove('hidden');
-  $('myAvatar').innerHTML=avatarHTML(me,'sm');
-  $('myName').textContent=me.display_name||me.name;
-  if(me.role==='admin') $('adminBtn').classList.remove('hidden');
-  await loadAll();
-  cleanupOld();
-  await db.from('profiles').update({is_online:true,last_seen:new Date().toISOString()}).eq('id',me.id);
-  setInterval(()=>{ if(me) db.from('profiles').update({is_online:true,last_seen:new Date().toISOString()}).eq('id',me.id).then(()=>{}); },30000);
-  setInterval(()=>{ renderList(); updateChatHead(); },30000);
-  if('Notification' in window && Notification.permission==='default') Notification.requestPermission();
-  db.channel('kallimni')
+function subscribeRealtime(){
+  if(realtimeChannel){ try{ db.removeChannel(realtimeChannel); }catch(e){} }
+  realtimeChannel = db.channel('kallimni-'+me.id+'-'+Date.now())
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>onNewMessage(p.new))
     .on('postgres_changes',{event:'UPDATE',schema:'public',table:'messages'},p=>{
       const i=allMessages.findIndex(m=>m.id===p.new.id);
@@ -344,7 +335,45 @@ async function startApp(){
     .on('postgres_changes',{event:'*',schema:'public',table:'groups'},()=>loadGroups())
     .on('postgres_changes',{event:'*',schema:'public',table:'group_members'},()=>loadGroups())
     .on('postgres_changes',{event:'*',schema:'public',table:'saved_chats'},()=>loadSavedChats())
-    .subscribe();
+    .subscribe(status=>{
+      if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){
+        clearTimeout(reconnectTimer);
+        reconnectTimer=setTimeout(()=>{ if(me) subscribeRealtime(); },3000);
+      }
+    });
+}
+async function pollNewMessages(){
+  if(!me || polling) return;
+  polling=true;
+  try{
+    pollCount++;
+    if(lastMsgTime){
+      const {data}=await db.from('messages').select('*').gt('created_at',lastMsgTime).order('created_at',{ascending:true}).limit(100);
+      (data||[]).forEach(m=>{ lastMsgTime=m.created_at; onNewMessage(m); });
+    }else{
+      await loadMessages();
+    }
+    if(pollCount%6===0){
+      await db.from('profiles').update({is_online:true,last_seen:new Date().toISOString()}).eq('id',me.id);
+      await loadProfiles();
+    }
+  }catch(e){}
+  polling=false;
+}
+async function startApp(){
+  $('auth').classList.add('hidden'); $('app').classList.remove('hidden');
+  $('myAvatar').innerHTML=avatarHTML(me,'sm');
+  $('myName').textContent=me.display_name||me.name;
+  if(me.role==='admin') $('adminBtn').classList.remove('hidden');
+  await loadAll();
+  cleanupOld();
+  await db.from('profiles').update({is_online:true,last_seen:new Date().toISOString()}).eq('id',me.id);
+  setInterval(()=>{ renderList(); updateChatHead(); },30000);
+  setInterval(pollNewMessages,5000);
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden) pollNewMessages(); });
+  window.addEventListener('online',()=>{ pollNewMessages(); subscribeRealtime(); });
+  if('Notification' in window && Notification.permission==='default') Notification.requestPermission();
+  subscribeRealtime();
 }
 async function loadAll(){ await loadProfiles(); await loadGroups(); await loadMessages(); await loadSavedChats(); await loadStatuses(); renderList(); }
 async function loadProfiles(){
@@ -363,8 +392,12 @@ async function loadGroups(){
   renderList(); updateChatHead();
 }
 async function loadMessages(){
-  const {data}=await db.from('messages').select('*').order('created_at',{ascending:true}).limit(2000);
-  allMessages=(data||[]).filter(m=>m.sender_id===me.id||m.receiver_id===me.id||m.group_id);
+  const {data}=await db.from('messages').select('*').order('created_at',{ascending:false}).limit(2000);
+  const fresh=(data||[]).reverse().filter(m=>m.sender_id===me.id||m.receiver_id===me.id||m.group_id);
+  const ids=new Set(fresh.map(m=>m.id));
+  allMessages=fresh.concat(allMessages.filter(m=>!ids.has(m.id)));
+  allMessages.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+  if(data && data.length) lastMsgTime=data[data.length-1].created_at;
   renderList(); renderMsgs();
 }
 async function loadStatuses(){
@@ -372,10 +405,12 @@ async function loadStatuses(){
   statuses=data||[]; if(tab==='status') renderList();
 }
 function onNewMessage(m){
+  if(!lastMsgTime || m.created_at>lastMsgTime) lastMsgTime=m.created_at;
   if(allMessages.some(x=>x.id===m.id)) return;
   const relevant = m.sender_id===me.id||m.receiver_id===me.id||(m.group_id&&groups.some(g=>g.id===m.group_id));
   if(!relevant) return;
   allMessages.push(m);
+  allMessages.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
   if(!m.group_id) ensureSaved(m.sender_id===me.id?m.receiver_id:m.sender_id);
   const inThisChat = current && ((current.kind==='user'&&!m.group_id&&(m.sender_id===current.id||m.receiver_id===current.id)) || (current.kind==='group'&&m.group_id===current.id));
   if(m.sender_id!==me.id){
@@ -528,6 +563,7 @@ function openChat(kind,id){
   $('chatView').classList.remove('hidden');
   updateChatHead(); renderMsgs(); markRead(); renderList();
   setTimeout(()=>{ const b=$('msgs'); b.scrollTop=b.scrollHeight; },50);
+  if(window.innerWidth>=820) setTimeout(()=>$('msgInput').focus(),60);
 }
 function closeChat(){ current=null; document.body.classList.remove('in-chat'); renderList(); }
 function updateChatHead(){
@@ -607,6 +643,7 @@ async function insertMessage(fields){
   const {data,error}=await db.from('messages').insert(row).select().single();
   if(error){ toast('ما انرسلت: '+error.message); return null; }
   if(!allMessages.some(m=>m.id===data.id)) allMessages.push(data);
+  if(!lastMsgTime || data.created_at>lastMsgTime) lastMsgTime=data.created_at;
   if(current.kind==='user'){
     ensureSaved(current.id);
     db.from('saved_chats').upsert({user_id:current.id,other_id:me.id,cleared_at:null}).then(()=>{});
@@ -950,6 +987,17 @@ $('viewer').addEventListener('touchend',()=>pinchDist=0);
 $('viewerImg').addEventListener('dblclick',()=>{
   viewerScale=viewerScale>1?1:2.5;
   $('viewerImg').style.transform='scale('+viewerScale+')';
+});
+$('chatView').addEventListener('click',e=>{
+  if(window.innerWidth<820) return;
+  if(e.target.closest('button,input,textarea,video,audio,img,.bubble')) return;
+  $('msgInput').focus();
+});
+document.addEventListener('keydown',e=>{
+  if(window.innerWidth<820 || !current || $('modalWrap').innerHTML) return;
+  const a=document.activeElement;
+  if(a===$('msgInput')||a===$('search')||(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT'))) return;
+  if(e.key.length===1 && !e.ctrlKey && !e.metaKey && !e.altKey) $('msgInput').focus();
 });
 function handleBack(){
   if(!$('viewer').classList.contains('hidden')){ closeViewer(); return true; }
