@@ -49,7 +49,7 @@ body.in-app .back-btn{display:none}
 .tabs button{flex:1;padding:12px;font-weight:700;color:var(--sub);border-bottom:3px solid transparent}
 .tabs button.on{color:var(--accent);border-color:var(--accent2)}
 .list{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
-.row{display:flex;gap:12px;align-items:center;padding:11px 14px;cursor:pointer;border-bottom:1px solid var(--line)}
+.row{display:flex;gap:12px;align-items:center;padding:11px 14px;cursor:pointer;border-bottom:1px solid var(--line);-webkit-touch-callout:none;user-select:none}
 .row:hover{background:var(--hover)}
 .row .grow{flex:1;min-width:0}
 .row .name{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -104,7 +104,7 @@ select.field{appearance:none}
 #viewer img{max-width:100%;max-height:100%;transition:transform .15s}
 #viewer video{max-width:100%;max-height:100%;background:#000}
 #viewerX{position:absolute;top:14px;left:14px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:22px;z-index:2}
-#viewerSave{position:absolute;top:14px;right:14px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:20px;z-index:2}
+#viewerSave{position:absolute;top:14px;right:14px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;z-index:2;display:flex;align-items:center;justify-content:center}
 .code-toggle{display:flex;align-items:center;gap:10px;text-align:right;font-weight:700;margin-bottom:12px;cursor:pointer;line-height:1.6}
 .code-toggle input{width:22px;height:22px;flex:none;accent-color:var(--accent2)}
 </style>
@@ -175,7 +175,7 @@ select.field{appearance:none}
 </div>
 
 <div id="modalWrap"></div>
-<div id="viewer" class="hidden"><button id="viewerX" onclick="closeViewer()">✕</button><button id="viewerSave" title="حفظ" onclick="saveViewerMedia()">⬇️</button><img id="viewerImg"><video id="viewerVid" class="hidden" controls playsinline></video></div>
+<div id="viewer" class="hidden"><button id="viewerX" onclick="closeViewer()">✕</button><button id="viewerSave" title="حفظ" onclick="saveViewerMedia()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 3v11m0 0l-4.5-4.5M12 14l4.5-4.5M4 17v2.5A1.5 1.5 0 005.5 21h13A1.5 1.5 0 0020 19.5V17" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><img id="viewerImg"><video id="viewerVid" class="hidden" controls playsinline></video></div>
 <div id="toast"></div>
 
 <script>
@@ -186,6 +186,7 @@ const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let me = null, profiles = {}, allMessages = [], groups = [], members = [], statuses = [];
 let current = null;
 let tab = 'chats', isRegister = false, recorder = null, recChunks = [];
+let lastLongPress = 0;
 
 const $ = id => document.getElementById(id);
 const esc = s => (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -194,6 +195,28 @@ function applyTheme(t){ document.body.dataset.theme=t; localStorage.setItem('kal
 applyTheme(localStorage.getItem('kallimni_theme')||'white');
 document.documentElement.style.setProperty('--fs',(localStorage.getItem('kallimni_fs')||16)+'px');
 if(window.AndroidApp) document.body.classList.add('in-app');
+
+function hiddenMsgIds(){
+  try{ return new Set(JSON.parse(localStorage.getItem('kallimni_hidden_msgs_'+me.id)||'[]')); }
+  catch(e){ return new Set(); }
+}
+function clearedChats(){
+  try{ return JSON.parse(localStorage.getItem('kallimni_cleared_'+me.id)||'{}'); }
+  catch(e){ return {}; }
+}
+function chatKeyOf(m){
+  if(m.group_id) return 'group:'+m.group_id;
+  return 'user:'+(m.sender_id===me.id?m.receiver_id:m.sender_id);
+}
+function visibleMessages(){
+  const hidden=hiddenMsgIds(), cleared=clearedChats();
+  return allMessages.filter(m=>{
+    if(hidden.has(m.id)) return false;
+    const c=cleared[chatKeyOf(m)];
+    if(c && new Date(m.created_at).getTime()<=c) return false;
+    return true;
+  });
+}
 
 function avatarHTML(p, cls){
   const name = p ? (p.display_name||p.name||p.username||'؟') : '؟';
@@ -293,6 +316,7 @@ async function startApp(){
     .on('postgres_changes',{event:'*',schema:'public',table:'profiles'},()=>loadProfiles())
     .on('postgres_changes',{event:'*',schema:'public',table:'statuses'},()=>loadStatuses())
     .on('postgres_changes',{event:'*',schema:'public',table:'groups'},()=>loadGroups())
+    .on('postgres_changes',{event:'*',schema:'public',table:'group_members'},()=>loadGroups())
     .subscribe();
 }
 async function loadAll(){ await loadProfiles(); await loadGroups(); await loadMessages(); await loadStatuses(); renderList(); }
@@ -308,8 +332,8 @@ async function loadGroups(){
   const {data:m}=await db.from('group_members').select('*');
   members=m||[];
   const myGroupIds=new Set(members.filter(x=>x.user_id===me.id).map(x=>x.group_id));
-  groups=(g||[]).filter(x=>myGroupIds.has(x.id));
-  renderList();
+  groups=(g||[]).filter(x=>myGroupIds.has(x.id)||x.created_by===me.id);
+  renderList(); updateChatHead();
 }
 async function loadMessages(){
   const {data}=await db.from('messages').select('*').order('created_at',{ascending:true}).limit(2000);
@@ -355,15 +379,15 @@ function setTab(t){
 }
 function messagedUserIds(){
   const s=new Set();
-  allMessages.forEach(m=>{ if(!m.group_id){ if(m.sender_id===me.id)s.add(m.receiver_id); if(m.receiver_id===me.id)s.add(m.sender_id);} });
+  visibleMessages().forEach(m=>{ if(!m.group_id){ if(m.sender_id===me.id)s.add(m.receiver_id); if(m.receiver_id===me.id)s.add(m.sender_id);} });
   s.delete(me.id); return s;
 }
 function lastMsgFor(kind,id){
-  const ms=allMessages.filter(m=>kind==='group'?m.group_id===id:(!m.group_id&&((m.sender_id===id&&m.receiver_id===me.id)||(m.sender_id===me.id&&m.receiver_id===id))));
+  const ms=visibleMessages().filter(m=>kind==='group'?m.group_id===id:(!m.group_id&&((m.sender_id===id&&m.receiver_id===me.id)||(m.sender_id===me.id&&m.receiver_id===id))));
   return ms[ms.length-1];
 }
 function unreadFor(kind,id){
-  return allMessages.filter(m=>m.sender_id!==me.id&&!m.is_read&&(kind==='group'?m.group_id===id:(!m.group_id&&m.sender_id===id&&m.receiver_id===me.id))).length;
+  return visibleMessages().filter(m=>m.sender_id!==me.id&&!m.is_read&&(kind==='group'?m.group_id===id:(!m.group_id&&m.sender_id===id&&m.receiver_id===me.id))).length;
 }
 function preview(m){
   if(!m) return '';
@@ -394,21 +418,44 @@ function renderList(){
     return;
   }
   if(tab==='status'){ renderStatuses(box); return; }
+  const cleared=clearedChats();
   let items=[];
-  messagedUserIds().forEach(id=>{ if(profiles[id]) items.push({kind:'user',id:id,name:profiles[id].display_name||profiles[id].name,last:lastMsgFor('user',id)}); });
-  groups.forEach(g=>items.push({kind:'group',id:g.id,name:g.name,last:lastMsgFor('group',g.id)}));
+  messagedUserIds().forEach(id=>{ if(profiles[id]) items.push({kind:'user',id:id,name:profiles[id].display_name||profiles[id].name,last:lastMsgFor('user',id),created:0}); });
+  groups.forEach(g=>{
+    const last=lastMsgFor('group',g.id);
+    const c=cleared['group:'+g.id];
+    if(c && !last) return;
+    items.push({kind:'group',id:g.id,name:g.name,last:last,created:g.created_at});
+  });
   items=items.filter(i=>!q||i.name.toLowerCase().includes(q));
-  items.sort((a,b)=>new Date(b.last?b.last.created_at:0)-new Date(a.last?a.last.created_at:0));
+  items.sort((a,b)=>new Date(b.last?b.last.created_at:(b.created||0))-new Date(a.last?a.last.created_at:(a.created||0)));
   box.innerHTML=items.length?items.map(i=>{
     const un=unreadFor(i.kind,i.id);
     const av=i.kind==='group'?`<div class="avatar">👥</div>`:avatarHTML(profiles[i.id]);
-    return `<div class="row" onclick="openChat('${i.kind}','${i.id}')">${av}
+    return `<div class="row" onclick="openChat('${i.kind}','${i.id}')" oncontextmenu="chatMenu(event,'${i.kind}','${i.id}')">${av}
       <div class="grow"><div class="name">${esc(i.name)}</div>
       <div class="last">${esc(preview(i.last))}</div></div>
       <div class="time">${i.last?fmtDay(i.last.created_at):''}<br>${un?`<span class="badge">${un}</span>`:''}</div>
     </div>`;
   }).join('')
   :'<div class="empty">ما في محادثات بعد<br>اضغط ✏️ وابحث عن صاحبك باسمه المضبوط</div>';
+}
+function chatMenu(e,kind,id){
+  e.preventDefault();
+  lastLongPress=Date.now();
+  const name=kind==='group'
+    ? (groups.find(g=>g.id===id)||{}).name
+    : (profiles[id]?(profiles[id].display_name||profiles[id].name):'');
+  showSheet(`<h2>${esc(name||'المحادثة')}</h2>
+    <p style="color:var(--sub);margin-bottom:12px">تنحذف المحادثة من عندك انت بس، واذا جتك رسالة جديدة يرجع الاسم</p>
+    <button class="btn" style="background:#d32f2f" onclick="deleteChat('${kind}','${id}')">🗑️ حذف المحادثة لدي</button>`);
+}
+function deleteChat(kind,id){
+  const cleared=clearedChats();
+  cleared[kind+':'+id]=Date.now();
+  localStorage.setItem('kallimni_cleared_'+me.id,JSON.stringify(cleared));
+  closeSheet(); renderList();
+  toast('انحذفت المحادثة من عندك ✅');
 }
 function tryOpenUser(id){
   const p=profiles[id]; if(!p) return;
@@ -447,6 +494,7 @@ function renderStatuses(box){
 }
 
 function openChat(kind,id){
+  if(Date.now()-lastLongPress<700) return;
   current={kind,id};
   document.body.classList.add('in-chat');
   $('welcome').classList.add('hidden');
@@ -479,7 +527,7 @@ async function markRead(){
 }
 function renderMsgs(){
   if(!current) return;
-  const ms=allMessages.filter(m=>current.kind==='group'?m.group_id===current.id
+  const ms=visibleMessages().filter(m=>current.kind==='group'?m.group_id===current.id
     :(!m.group_id&&((m.sender_id===current.id&&m.receiver_id===me.id)||(m.sender_id===me.id&&m.receiver_id===current.id))));
   let html='', lastDay='';
   ms.forEach(m=>{
@@ -510,16 +558,24 @@ function msgMenu(e,id){
   e.preventDefault();
   const m=allMessages.find(x=>x.id===id);
   if(!m) return;
-  if(m.sender_id!==me.id && me.role!=='admin'){ toast('تقدر تحذف رسائلك بس'); return; }
+  const canAll=m.sender_id===me.id||me.role==='admin';
   showSheet(`<h2>الرسالة</h2>
-    <button class="btn" style="background:#d32f2f" onclick="deleteMsg('${id}')">🗑️ حذف الرسالة عند الكل</button>`);
+    <button class="btn" onclick="deleteMsgMe('${id}')">🗑️ حذف لدي</button>
+    ${canAll?`<button class="btn" style="background:#d32f2f;margin-top:10px" onclick="deleteMsg('${id}')">🗑️ حذف عند الكل</button>`:''}`);
+}
+function deleteMsgMe(id){
+  const hidden=hiddenMsgIds();
+  hidden.add(id);
+  localStorage.setItem('kallimni_hidden_msgs_'+me.id,JSON.stringify([...hidden]));
+  closeSheet(); renderMsgs(); renderList();
+  toast('انحذفت الرسالة من عندك ✅');
 }
 async function deleteMsg(id){
   const {error}=await db.from('messages').delete().eq('id',id);
   if(error){ toast('ما انحذفت: '+error.message); return; }
   allMessages=allMessages.filter(m=>m.id!==id);
   closeSheet(); renderMsgs(); renderList();
-  toast('انحذفت الرسالة ✅');
+  toast('انحذفت الرسالة عند الكل ✅');
 }
 function autoGrow(el){
   el.style.height='auto'; el.style.height=Math.min(el.scrollHeight,120)+'px';
@@ -680,9 +736,12 @@ async function createGroup(){
   const rows=[me.id,...groupPick].map(uid=>({group_id:g.id,user_id:uid}));
   const {error:e2}=await db.from('group_members').insert(rows);
   if(e2){ toast('صار خطأ: '+e2.message); return; }
-  closeSheet(); await loadGroups();
+  if(!groups.some(x=>x.id===g.id)) groups.unshift(g);
+  rows.forEach(r=>{ if(!members.some(m=>m.group_id===r.group_id&&m.user_id===r.user_id)) members.push(r); });
+  closeSheet(); renderList();
   toast('انشأت المجموعة ✅');
   openChat('group',g.id);
+  loadGroups();
 }
 
 function addStatus(){
