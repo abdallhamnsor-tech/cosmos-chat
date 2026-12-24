@@ -71,6 +71,13 @@ body.in-app .back-btn{display:none}
 .bubble img{max-width:100%;border-radius:8px;display:block;cursor:pointer}
 .bubble video{max-width:100%;border-radius:8px;display:block;background:#000}
 .bubble audio{width:230px;max-width:100%}
+.file-box{display:flex;align-items:center;gap:10px;min-width:230px;max-width:320px}
+.file-main{flex:1;display:flex;align-items:center;gap:10px;cursor:pointer;min-width:0;text-align:right}
+.file-ic{width:46px;height:46px;border-radius:10px;color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;flex:none}
+.file-name{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}
+.file-size{color:var(--sub);font-size:12.5px}
+.save-btn{width:46px;height:46px;border-radius:50%;background:#00a884;color:#fff;display:flex;align-items:center;justify-content:center;flex:none;box-shadow:0 3px 9px rgba(0,168,132,.45)}
+.save-btn:active{transform:scale(.93)}
 .vid-wrap{position:relative;border-radius:8px;overflow:hidden;background:#000;min-width:220px}
 .vid-wrap video{width:100%}
 .vid-open{position:absolute;inset:0;cursor:pointer}
@@ -103,11 +110,15 @@ select.field{appearance:none}
 #toast.show{opacity:.95}
 .status-ring{border:3px solid var(--accent2);border-radius:50%;padding:2px}
 .status-ring .avatar{margin:0}
+.like-btn{display:flex;align-items:center;gap:8px;margin:-4px 0 16px;padding:9px 16px;border-radius:24px;background:var(--bg);font-weight:700;font-size:17px}
+.like-btn.on{background:#d9fdd3;color:#008069;border:2px solid #00a884}
+.viewers-box{background:var(--bg);border-radius:12px;padding:12px 14px;margin:-4px 0 10px;line-height:1.9}
+.del-status{width:100%;padding:11px;border-radius:24px;background:#d32f2f;color:#fff;font-weight:700;margin-bottom:16px}
 #viewer{position:fixed;inset:0;background:#000;z-index:60;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}
 #viewer img{max-width:100%;max-height:100%;transition:transform .15s}
 #viewer video{max-width:100%;max-height:100%;background:#000}
 #viewerX{position:absolute;top:14px;left:14px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:22px;z-index:2}
-#viewerSave{position:absolute;top:14px;right:14px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;z-index:2;display:flex;align-items:center;justify-content:center}
+#viewerSave{position:absolute;top:14px;right:14px;width:52px;height:52px;border-radius:50%;background:#00a884;color:#fff;z-index:2;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,168,132,.55)}
 .code-toggle{display:flex;align-items:center;gap:10px;text-align:right;font-weight:700;margin-bottom:12px;cursor:pointer;line-height:1.6}
 .code-toggle input{width:22px;height:22px;flex:none;accent-color:var(--accent2)}
 </style>
@@ -164,9 +175,10 @@ select.field{appearance:none}
       <div class="composer">
         <div class="box">
           <textarea id="msgInput" rows="1" placeholder="اكتب رسالة..." oninput="autoGrow(this)"></textarea>
-          <button class="icon-btn" title="صورة أو فيديو" onclick="openAttach()">📎</button>
+          <button class="icon-btn" title="صورة أو فيديو أو مستند" onclick="openAttach()">📎</button>
           <input type="file" id="imgFile" accept="image/*" class="hidden" onchange="sendMedia(this)">
           <input type="file" id="vidFile" accept="video/*" class="hidden" onchange="sendMedia(this)">
+          <input type="file" id="docFile" accept=".pdf,.doc,.docx,.xls,.xlsx" class="hidden" onchange="sendDocument(this)">
         </div>
         <button class="send" id="sendBtn" onclick="sendOrRecord()">🎤</button>
       </div>
@@ -174,13 +186,13 @@ select.field{appearance:none}
   </main>
 </div>
 <div id="modalWrap"></div>
-<div id="viewer" class="hidden"><button id="viewerX" onclick="closeViewer()">✕</button><button id="viewerSave" title="حفظ" onclick="saveViewerMedia()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 3v11m0 0l-4.5-4.5M12 14l4.5-4.5M4 17v2.5A1.5 1.5 0 005.5 21h13A1.5 1.5 0 0020 19.5V17" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><img id="viewerImg"><video id="viewerVid" class="hidden" controls playsinline></video></div>
+<div id="viewer" class="hidden"><button id="viewerX" onclick="closeViewer()">✕</button><button id="viewerSave" title="حفظ" onclick="saveViewerMedia()"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M12 3v10m0 0l-4-4m4 4l4-4" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/></svg></button><img id="viewerImg"><video id="viewerVid" class="hidden" controls playsinline></video></div>
 <div id="toast"></div>
 <script>
 const SUPABASE_URL = "https://piowxbryfkrfhjhgmmre.supabase.co";
 const SUPABASE_KEY = "sb_publishable_2S4P17VzvOc8xfuRLMHLAA_YADr0cuq";
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-let me = null, profiles = {}, allMessages = [], groups = [], members = [], statuses = [];
+let me = null, profiles = {}, allMessages = [], groups = [], members = [], statuses = [], statusViews = [];
 let savedChats = {};
 let current = null;
 let tab = 'chats', isRegister = false, recorder = null, recChunks = [];
@@ -188,6 +200,8 @@ let lastLongPress = 0;
 let lastMsgTime = null, realtimeChannel = null, reconnectTimer = null, pollCount = 0, polling = false;
 const $ = id => document.getElementById(id);
 const esc = s => (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SAVE_SVG='<svg width="25" height="25" viewBox="0 0 24 24" fill="none"><path d="M12 3v10m0 0l-4-4m4 4l4-4" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/></svg>';
+function fmtSize(n){ n=Number(n)||0; if(!n)return''; if(n<1024)return n+' بايت'; if(n<1048576)return (n/1024).toFixed(0)+' كيلو'; return (n/1048576).toFixed(1)+' ميجا'; }
 function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('show'); setTimeout(()=>el.classList.remove('show'),2600); }
 function applyTheme(t){ document.body.dataset.theme=t; localStorage.setItem('kallimni_theme',t); }
 applyTheme(localStorage.getItem('kallimni_theme')||'white');
@@ -344,6 +358,7 @@ function subscribeRealtime(){
     })
     .on('postgres_changes',{event:'*',schema:'public',table:'profiles'},()=>loadProfiles())
     .on('postgres_changes',{event:'*',schema:'public',table:'statuses'},()=>loadStatuses())
+    .on('postgres_changes',{event:'*',schema:'public',table:'status_views'},()=>loadStatusViews())
     .on('postgres_changes',{event:'*',schema:'public',table:'groups'},()=>loadGroups())
     .on('postgres_changes',{event:'*',schema:'public',table:'group_members'},()=>loadGroups())
     .on('postgres_changes',{event:'*',schema:'public',table:'saved_chats'},()=>loadSavedChats())
@@ -391,13 +406,13 @@ async function startApp(){
   cleanupOld();
   await db.from('profiles').update({is_online:true,last_seen:new Date().toISOString()}).eq('id',me.id);
   setInterval(()=>{ renderList(); updateChatHead(); },30000);
-  setInterval(pollNewMessages,2000);
+  setInterval(pollNewMessages,3000);
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ fitHeight(); pollNewMessages(); } });
   window.addEventListener('online',()=>{ pollNewMessages(); subscribeRealtime(); });
   if('Notification' in window && Notification.permission==='default') Notification.requestPermission();
   subscribeRealtime();
 }
-async function loadAll(){ await loadProfiles(); await loadGroups(); await loadMessages(); await loadSavedChats(); await loadStatuses(); renderList(); }
+async function loadAll(){ await loadProfiles(); await loadGroups(); await loadMessages(); await loadSavedChats(); await loadStatuses(); await loadStatusViews(); renderList(); }
 async function loadProfiles(){
   const {data}=await db.from('profiles').select('*').order('display_name');
   profiles={}; (data||[]).forEach(p=>profiles[p.id]=p);
@@ -426,6 +441,10 @@ async function loadStatuses(){
   const {data}=await db.from('statuses').select('*').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false});
   statuses=data||[]; if(tab==='status') renderList();
 }
+async function loadStatusViews(){
+  const {data}=await db.from('status_views').select('*').order('created_at',{ascending:true});
+  statusViews=data||[];
+}
 function onNewMessage(m){
   if(!lastMsgTime || m.created_at>lastMsgTime) lastMsgTime=m.created_at;
   if(allMessages.some(x=>x.id===m.id)) return;
@@ -438,7 +457,7 @@ function onNewMessage(m){
   if(m.sender_id!==me.id){
     const sender=profiles[m.sender_id];
     const title=sender?(sender.display_name||sender.name):'رسالة جديدة';
-    const body=m.type==='image'?'📷 صورة':m.type==='video'?'🎬 فيديو':m.type==='audio'?'🎤 رسالة صوتية':(m.content||'');
+    const body=m.type==='image'?'📷 صورة':m.type==='video'?'🎬 فيديو':m.type==='audio'?'🎤 رسالة صوتية':m.type==='file'?'📄 '+(m.content||'مستند'):(m.content||'');
     if(!inThisChat){
       toast(title+': '+body);
       if(window.AndroidApp && AndroidApp.notify) AndroidApp.notify(title, body);
@@ -448,7 +467,7 @@ function onNewMessage(m){
   }
   renderList(); renderMsgs();
 }
-function fabAction(){ if(tab==='status') addStatus(); else setTab('people'); }
+  function fabAction(){ if(tab==='status') addStatus(); else setTab('people'); }
 function setTab(t){
   tab=t;
   $('tabChats').classList.toggle('on',t==='chats');
@@ -472,6 +491,7 @@ function preview(m){
   if(m.type==='image') return who+'📷 صورة';
   if(m.type==='video') return who+'🎬 فيديو';
   if(m.type==='audio') return who+'🎤 رسالة صوتية';
+  if(m.type==='file') return who+'📄 '+(m.content||'مستند');
   return who+(m.content||'');
 }
 function renderList(){
@@ -611,6 +631,13 @@ async function markRead(){
   await q;
   allMessages.forEach(m=>{ if(m.sender_id!==me.id && (current.kind==='group'?m.group_id===current.id:m.sender_id===current.id)) m.is_read=true; });
 }
+function fileIcon(name){
+  const ext=(name||'').split('.').pop().toLowerCase();
+  if(ext==='pdf') return ['PDF','#d32f2f'];
+  if(ext==='doc'||ext==='docx') return ['Word','#1a73e8'];
+  if(ext==='xls'||ext==='xlsx') return ['Excel','#188038'];
+  return ['ملف','#667781'];
+}
 function renderMsgs(){
   if(!current) return;
   const ms=visibleMessages().filter(m=>current.kind==='group'?m.group_id===current.id : (!m.group_id&&((m.sender_id===current.id&&m.receiver_id===me.id)||(m.sender_id===me.id&&m.receiver_id===current.id))));
@@ -624,12 +651,35 @@ function renderMsgs(){
     if(m.type==='image') body+=`<img src="${esc(m.media_url)}" onclick="openViewer('${esc(m.media_url)}','image')">`;
     else if(m.type==='video') body+=`<div class="vid-wrap"><video playsinline preload="metadata" src="${esc(m.media_url)}#t=0.1"></video><div class="vid-open" onclick="openViewer('${esc(m.media_url)}','video')"></div><button class="vid-play" onclick="playInline(this)">▶</button></div>`;
     else if(m.type==='audio') body+=`<audio controls src="${esc(m.media_url)}"></audio>`;
+    else if(m.type==='file'){ const ic=fileIcon(m.content);
+      body+=`<div class="file-box"><button class="file-main" onclick="openFileMsg('${m.id}')"><span class="file-ic" style="background:${ic[1]}">${ic[0]}</span><span style="min-width:0"><span class="file-name">${esc(m.content||'مستند')}</span><br><span class="file-size">${fmtSize(m.media_type)} • اضغط للفتح</span></span></button><button class="save-btn" title="حفظ" onclick="saveFileMsg('${m.id}')">${SAVE_SVG}</button></div>`;
+    }
     else body+=esc(m.content||'').replace(/\n/g,'<br>');
     const ticks=mine?` <span class="ticks">${m.is_read?'✓✓':'✓'}</span>`:'';
     html+=`<div class="bubble ${mine?'mine':'theirs'}" oncontextmenu="msgMenu(event,'${m.id}')">${body}<div class="meta">${fmtTime(m.created_at)}${ticks}</div></div>`;
   });
   const box=$('msgs'); box.innerHTML=html||'<div class="empty">ابدأ المحادثة، قل السلام عليكم 👋</div>';
   box.scrollTop=box.scrollHeight;
+}
+function openFileMsg(id){
+  const m=allMessages.find(x=>x.id===id); if(!m||!m.media_url)return;
+  if(window.AndroidApp && AndroidApp.openFile){ AndroidApp.openFile(m.media_url,m.content||'file'); return; }
+  const w=window.open(m.media_url,'_blank');
+  if(!w) location.href=m.media_url;
+}
+async function saveFileMsg(id){
+  const m=allMessages.find(x=>x.id===id); if(!m||!m.media_url)return;
+  const name=m.content||('kallimni-'+Date.now());
+  if(window.AndroidApp && AndroidApp.download){ AndroidApp.download(m.media_url,name); return; }
+  toast('جاري حفظ الملف...');
+  try{
+    const res=await fetch(m.media_url);
+    const blob=await res.blob();
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob); a.download=name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  }catch(e){ toast('ما انحفظ: '+e.message); }
 }
 function playInline(btn){
   const wrap=btn.parentElement, v=wrap.querySelector('video');
@@ -686,11 +736,26 @@ async function uploadFile(file,ext){
   return db.storage.from('media').getPublicUrl(path).data.publicUrl;
 }
 const MAX_VIDEO = 5*1024*1024;
+const MAX_DOC = 20*1024*1024;
 let pendingVideo=null;
 function openAttach(){
   showSheet(`<h2>📎 إرسال</h2>
     <button class="btn" onclick="closeSheet();document.getElementById('imgFile').click()">📷 صورة</button>
-    <button class="btn" style="background:var(--accent2);margin-top:10px" onclick="closeSheet();document.getElementById('vidFile').click()">🎬 فيديو</button>`);
+    <button class="btn" style="background:var(--accent2);margin-top:10px" onclick="closeSheet();document.getElementById('vidFile').click()">🎬 فيديو</button>
+    <button class="btn" style="background:#d32f2f;margin-top:10px" onclick="closeSheet();document.getElementById('docFile').click()">📄 مستند PDF / Word / Excel</button>`);
+}
+async function sendDocument(input){
+  const file=input.files[0]; input.value='';
+  if(!file||!current) return;
+  const ext=(file.name.split('.').pop()||'').toLowerCase();
+  if(!['pdf','doc','docx','xls','xlsx'].includes(ext)){ toast('ذا النوع ما يدعمه، ارسل PDF أو Word أو Excel'); return; }
+  if(file.size>MAX_DOC){ toast('الملف أكبر من ٢٠ ميجا'); return; }
+  toast('جاري إرسال الملف '+fmtSize(file.size)+'، لا تقفل الشاشة...');
+  try{
+    const url=await uploadFile(file,ext);
+    await insertMessage({type:'file',content:file.name,media_url:url,media_type:String(file.size)});
+    toast('انرسل الملف ✅');
+  }catch(e){ toast('ما انرسل الملف: '+e.message); }
 }
 async function sendMedia(input){
   const file=input.files[0]; input.value='';
@@ -855,14 +920,50 @@ async function postStatusVideo(input){
     closeSheet(); await loadStatuses(); toast('اننشرت حالتك ✅');
   }catch(e){ toast('صار خطأ: '+e.message); }
 }
-function viewStatus(userId){
+async function viewStatus(userId){
   const list=statuses.filter(s=>s.user_id===userId);
   const p=profiles[userId];
-  showSheet(`<h2>${esc(p?p.display_name||p.name:'')}</h2>`+list.map(s=>
-    s.type==='image' ? `<img src="${esc(s.media_url)}" style="width:100%;border-radius:12px;margin-bottom:12px">`
+  if(userId!==me.id){
+    await db.from('status_views').upsert(list.map(s=>({status_id:s.id,user_id:me.id})),{onConflict:'status_id,user_id',ignoreDuplicates:true});
+  }
+  await loadStatusViews();
+  const nameOf=id=>profiles[id]?(profiles[id].display_name||profiles[id].name):'شخص';
+  showSheet(`<h2>${esc(p?p.display_name||p.name:'')}</h2>`+list.map(s=>{
+    let h=s.type==='image' ? `<img src="${esc(s.media_url)}" style="width:100%;border-radius:12px;margin-bottom:12px">`
     : s.type==='video' ? `<video controls playsinline preload="metadata" src="${esc(s.media_url)}#t=0.1" style="width:100%;border-radius:12px;margin-bottom:12px;background:#000"></video>`
-    : `<div style="background:var(--accent);color:#fff;border-radius:12px;padding:34px 18px;text-align:center;font-size:21px;margin-bottom:12px">${esc(s.content||'')}</div>`
-  ).join(''));
+    : `<div style="background:var(--accent);color:#fff;border-radius:12px;padding:34px 18px;text-align:center;font-size:21px;margin-bottom:12px">${esc(s.content||'')}</div>`;
+    const views=statusViews.filter(v=>v.status_id===s.id);
+    if(userId===me.id){
+      const liked=views.filter(v=>v.liked), only=views.filter(v=>!v.liked);
+      h+=`<div class="viewers-box"><b>👍 عجبتهم (${liked.length}):</b> ${liked.length?liked.map(v=>esc(nameOf(v.user_id))).join('، '):'لا أحد بعد'}<br><b>👁 شاهد فقط (${only.length}):</b> ${only.length?only.map(v=>esc(nameOf(v.user_id))).join('، '):'لا أحد بعد'}</div>
+      <button class="del-status" onclick="deleteStatus('${s.id}')">🗑️ حذف ذي الحالة</button>`;
+    }else{
+      const mine=views.find(v=>v.user_id===me.id);
+      h+=`<button class="like-btn ${mine&&mine.liked?'on':''}" onclick="toggleStatusLike('${s.id}','${userId}')">👍 ${mine&&mine.liked?'عجبك':'يعجبني'}</button>`;
+    }
+    return h;
+  }).join(''));
+}
+async function toggleStatusLike(statusId,ownerId){
+  const mine=statusViews.find(v=>v.status_id===statusId&&v.user_id===me.id);
+  const liked=!(mine&&mine.liked);
+  const {error}=await db.from('status_views').upsert({status_id:statusId,user_id:me.id,liked:liked},{onConflict:'status_id,user_id'});
+  if(error){ toast('ما انحفظ اللايك: '+error.message); return; }
+  toast(liked?'👍 وصل صاحب الحالة':'انشال اللايك');
+  viewStatus(ownerId);
+}
+async function deleteStatus(id){
+  const s=statuses.find(x=>x.id===id);
+  const {error}=await db.from('statuses').delete().eq('id',id);
+  if(error){ toast('ما انحذفت: '+error.message); return; }
+  if(s&&s.media_url&&s.media_url.includes('/media/')){
+    const path=decodeURIComponent(s.media_url.split('/media/')[1].split('?')[0]);
+    await db.storage.from('media').remove([path]);
+  }
+  statuses=statuses.filter(x=>x.id!==id);
+  toast('انحذفت الحالة ✅');
+  if(statuses.some(x=>x.user_id===me.id)) viewStatus(me.id);
+  else { closeSheet(); renderList(); }
 }
 function openAdmin(){
   if(me.role!=='admin') return;
