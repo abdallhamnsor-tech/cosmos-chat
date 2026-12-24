@@ -406,7 +406,7 @@ async function startApp(){
   cleanupOld();
   await db.from('profiles').update({is_online:true,last_seen:new Date().toISOString()}).eq('id',me.id);
   setInterval(()=>{ renderList(); updateChatHead(); },30000);
-  setInterval(pollNewMessages,3000);
+  setInterval(pollNewMessages,2000);
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ fitHeight(); pollNewMessages(); } });
   window.addEventListener('online',()=>{ pollNewMessages(); subscribeRealtime(); });
   if('Notification' in window && Notification.permission==='default') Notification.requestPermission();
