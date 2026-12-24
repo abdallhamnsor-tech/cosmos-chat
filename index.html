@@ -11,6 +11,7 @@
 body[data-theme="white"]{--bg:#f0f2f5;--panel:#ffffff;--head:#ffffff;--text:#111b21;--sub:#667781;--line:#e9edef;--mine:#d9fdd3;--theirs:#ffffff;--accent:#008069;--accent2:#00a884;--input:#ffffff;--hover:#f5f6f6;--chatbg:#efeae2}
 body[data-theme="black"]{--bg:#0b141a;--panel:#111b21;--head:#202c33;--text:#e9edef;--sub:#8696a0;--line:#222d34;--mine:#005c4b;--theirs:#202c33;--accent:#00a884;--accent2:#00a884;--input:#2a3942;--hover:#202c33;--chatbg:#0b141a}
 body[data-theme="pink"]{--bg:#fff0f5;--panel:#ffffff;--head:#ffd6e7;--text:#4a1030;--sub:#9c5b7a;--line:#ffd6e7;--mine:#ffb7d5;--theirs:#ffffff;--accent:#e91e63;--accent2:#f06292;--input:#ffffff;--hover:#fff0f5;--chatbg:#ffeef5}
+body[data-theme="blue"]{--bg:#e8f0fe;--panel:#ffffff;--head:#1a73e8;--text:#10243e;--sub:#5f7a99;--line:#d3e3fd;--mine:#c2d9fb;--theirs:#ffffff;--accent:#1a73e8;--accent2:#4285f4;--input:#ffffff;--hover:#e8f0fe;--chatbg:#dbe9fd}
 html,body{height:100%}
 body{background:var(--bg);color:var(--text);font-size:var(--fs);overflow:hidden;position:fixed;inset:0;width:100%}
 button{cursor:pointer;border:none;background:none;color:inherit;font-size:inherit}
@@ -38,6 +39,8 @@ body.in-chat #side{display:none}
 body.in-chat #main{display:flex}
 @media(min-width:820px){body.in-chat #side{display:flex}}
 .head{background:var(--head);padding:10px 14px;display:flex;align-items:center;gap:10px;min-height:60px;border-bottom:1px solid var(--line);flex:none}
+body[data-theme="blue"] .head{color:#fff}
+body[data-theme="blue"] .head .sub{color:#d3e3fd}
 .head .title{font-weight:700;font-size:19px;flex:1;min-width:0}
 .head .sub{color:var(--sub);font-size:13px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .icon-btn{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:21px;flex:none}
@@ -356,7 +359,7 @@ async function loadGroups(){
   const {data:m}=await db.from('group_members').select('*');
   members=m||[];
   const myGroupIds=new Set(members.filter(x=>x.user_id===me.id).map(x=>x.group_id));
-  groups=(g||[]).filter(x=>myGroupIds.has(x.id)||x.created_by===me.id);
+  groups=(g||[]).filter(x=>myGroupIds.has(x.id));
   renderList(); updateChatHead();
 }
 async function loadMessages(){
@@ -841,6 +844,7 @@ function openSettings(){
       <button class="theme-opt ${theme==='white'?'on':''}" onclick="applyTheme('white');openSettings()"><div class="sw" style="background:#ffffff"></div>أبيض</button>
       <button class="theme-opt ${theme==='black'?'on':''}" onclick="applyTheme('black');openSettings()"><div class="sw" style="background:#111b21"></div>أسود</button>
       <button class="theme-opt ${theme==='pink'?'on':''}" onclick="applyTheme('pink');openSettings()"><div class="sw" style="background:#ffb7d5"></div>وردي</button>
+      <button class="theme-opt ${theme==='blue'?'on':''}" onclick="applyTheme('blue');openSettings()"><div class="sw" style="background:#1a73e8"></div>أزرق</button>
     </div>
     <label class="lbl">حجم الخط</label>
     <select class="field" onchange="setFont(this.value)">
