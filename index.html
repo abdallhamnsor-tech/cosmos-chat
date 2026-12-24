@@ -66,8 +66,12 @@ body.in-app .back-btn{display:none}
 .bubble.theirs{background:var(--theirs);align-self:flex-end;border-top-left-radius:0}
 .bubble .sender{color:var(--accent);font-weight:700;font-size:14px}
 .bubble img{max-width:100%;border-radius:8px;display:block;cursor:pointer}
-.bubble video{max-width:100%;border-radius:8px;display:block}
+.bubble video{max-width:100%;border-radius:8px;display:block;background:#000}
 .bubble audio{width:230px;max-width:100%}
+.vid-wrap{position:relative;border-radius:8px;overflow:hidden;background:#000;min-width:220px}
+.vid-wrap video{width:100%}
+.vid-open{position:absolute;inset:0;cursor:pointer}
+.vid-play{position:absolute;top:50%;right:50%;transform:translate(50%,-50%);width:56px;height:56px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center;z-index:2}
 .meta{font-size:11.5px;color:var(--sub);text-align:left;margin-top:2px;direction:ltr}
 .ticks{color:#53bdeb;font-weight:700}
 .day{align-self:center;background:var(--panel);color:var(--sub);padding:5px 13px;border-radius:8px;font-size:13px;box-shadow:0 1px 1px rgba(0,0,0,.12);margin:8px 0;flex:none}
@@ -98,7 +102,9 @@ select.field{appearance:none}
 .status-ring .avatar{margin:0}
 #viewer{position:fixed;inset:0;background:#000;z-index:60;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}
 #viewer img{max-width:100%;max-height:100%;transition:transform .15s}
+#viewer video{max-width:100%;max-height:100%;background:#000}
 #viewerX{position:absolute;top:14px;left:14px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:22px;z-index:2}
+#viewerSave{position:absolute;top:14px;right:14px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:20px;z-index:2}
 .code-toggle{display:flex;align-items:center;gap:10px;text-align:right;font-weight:700;margin-bottom:12px;cursor:pointer;line-height:1.6}
 .code-toggle input{width:22px;height:22px;flex:none;accent-color:var(--accent2)}
 </style>
@@ -158,8 +164,9 @@ select.field{appearance:none}
       <div class="composer">
         <div class="box">
           <textarea id="msgInput" rows="1" placeholder="اكتب رسالة..." oninput="autoGrow(this)"></textarea>
-          <button class="icon-btn" title="صورة أو فيديو" onclick="document.getElementById('imgFile').click()">📎</button>
-          <input type="file" id="imgFile" accept="image/*,video/*" class="hidden" onchange="sendMedia(this)">
+          <button class="icon-btn" title="صورة أو فيديو" onclick="openAttach()">📎</button>
+          <input type="file" id="imgFile" accept="image/*" class="hidden" onchange="sendMedia(this)">
+          <input type="file" id="vidFile" accept="video/*" class="hidden" onchange="sendMedia(this)">
         </div>
         <button class="send" id="sendBtn" onclick="sendOrRecord()">🎤</button>
       </div>
@@ -168,7 +175,7 @@ select.field{appearance:none}
 </div>
 
 <div id="modalWrap"></div>
-<div id="viewer" class="hidden"><button id="viewerX" onclick="closeViewer()">✕</button><img id="viewerImg"></div>
+<div id="viewer" class="hidden"><button id="viewerX" onclick="closeViewer()">✕</button><button id="viewerSave" title="حفظ" onclick="saveViewerMedia()">⬇️</button><img id="viewerImg"><video id="viewerVid" class="hidden" controls playsinline></video></div>
 <div id="toast"></div>
 
 <script>
@@ -199,6 +206,12 @@ function fmtDay(d){
   if(x.toDateString()===now.toDateString()) return fmtTime(d);
   const y=new Date(now-864e5); if(x.toDateString()===y.toDateString()) return 'أمس';
   return x.toLocaleDateString('ar',{day:'numeric',month:'numeric',year:'2-digit'});
+}
+function fmtDateTime(d){
+  const x=new Date(d), now=new Date();
+  if(x.toDateString()===now.toDateString()) return 'اليوم '+fmtTime(d);
+  const y=new Date(now-864e5); if(x.toDateString()===y.toDateString()) return 'أمس '+fmtTime(d);
+  return x.toLocaleDateString('ar',{day:'numeric',month:'numeric',year:'2-digit'})+' '+fmtTime(d);
 }
 function isOnline(p){ return p && p.last_seen && (Date.now()-new Date(p.last_seen).getTime()) < 70000; }
 
@@ -428,7 +441,7 @@ function renderStatuses(box){
     return `<div class="row" onclick="viewStatus('${id}')">
       <div class="status-ring">${avatarHTML(p)}</div>
       <div class="grow"><div class="name">${esc(p.display_name||p.name)}</div>
-      <div class="last">${fmtDay(others[id][0].created_at)} ${fmtTime(others[id][0].created_at)}</div></div></div>`;
+      <div class="last">${fmtDateTime(others[id][0].created_at)}</div></div></div>`;
   }).join(''):'<div class="empty">ما في حالات من أحد بعد</div>';
   box.innerHTML=html;
 }
@@ -448,7 +461,7 @@ function updateChatHead(){
     const p=profiles[current.id]; if(!p)return;
     $('chatAvatar').innerHTML=avatarHTML(p,'sm');
     $('chatName').textContent=p.display_name||p.name;
-    $('chatSub').textContent=isOnline(p)?'متصل الآن':(p.last_seen?'آخر ظهور '+fmtDay(p.last_seen)+' '+fmtTime(p.last_seen):'');
+    $('chatSub').textContent=isOnline(p)?'متصل الآن':(p.last_seen?'آخر ظهور '+fmtDateTime(p.last_seen):'');
   }else{
     const g=groups.find(x=>x.id===current.id); if(!g)return;
     $('chatAvatar').innerHTML='<div class="avatar sm">👥</div>';
@@ -476,8 +489,8 @@ function renderMsgs(){
     let body='';
     if(current.kind==='group'&&!mine&&profiles[m.sender_id])
       body+=`<div class="sender">${esc(profiles[m.sender_id].display_name||profiles[m.sender_id].name)}</div>`;
-    if(m.type==='image') body+=`<img src="${esc(m.media_url)}" onclick="openViewer('${esc(m.media_url)}')">`;
-    else if(m.type==='video') body+=`<video controls playsinline src="${esc(m.media_url)}"></video>`;
+    if(m.type==='image') body+=`<img src="${esc(m.media_url)}" onclick="openViewer('${esc(m.media_url)}','image')">`;
+    else if(m.type==='video') body+=`<div class="vid-wrap"><video playsinline preload="metadata" src="${esc(m.media_url)}#t=0.1"></video><div class="vid-open" onclick="openViewer('${esc(m.media_url)}','video')"></div><button class="vid-play" onclick="playInline(this)">▶</button></div>`;
     else if(m.type==='audio') body+=`<audio controls src="${esc(m.media_url)}"></audio>`;
     else body+=esc(m.content||'').replace(/\n/g,'<br>');
     const ticks=mine?` <span class="ticks">${m.is_read?'✓✓':'✓'}</span>`:'';
@@ -485,6 +498,13 @@ function renderMsgs(){
   });
   const box=$('msgs'); box.innerHTML=html||'<div class="empty">ابدأ المحادثة، قل السلام عليكم 👋</div>';
   box.scrollTop=box.scrollHeight;
+}
+function playInline(btn){
+  const wrap=btn.parentElement, v=wrap.querySelector('video');
+  wrap.querySelector('.vid-open').classList.add('hidden');
+  btn.classList.add('hidden');
+  v.controls=true;
+  v.play();
 }
 function msgMenu(e,id){
   e.preventDefault();
@@ -531,6 +551,12 @@ async function uploadFile(file,ext){
 }
 const MAX_VIDEO = 5*1024*1024;
 let pendingVideo=null;
+function openAttach(){
+  showSheet(`
+    <h2>📎 إرسال</h2>
+    <button class="btn" onclick="closeSheet();document.getElementById('imgFile').click()">📷 صورة</button>
+    <button class="btn" style="background:var(--accent2);margin-top:10px" onclick="closeSheet();document.getElementById('vidFile').click()">🎬 فيديو</button>`);
+}
 async function sendMedia(input){
   const file=input.files[0]; input.value='';
   if(!file||!current) return;
@@ -557,7 +583,7 @@ function showTrim(file){
   const url=URL.createObjectURL(file);
   showSheet(`
     <h2>🎬 الفيديو أكبر من ٥ ميجا</h2>
-    <video id="trimVid" src="${url}" controls playsinline style="width:100%;border-radius:12px"></video>
+    <video id="trimVid" src="${url}" controls playsinline style="width:100%;border-radius:12px;background:#000"></video>
     <label class="lbl">البداية (ثانية): <span id="trimStartVal">0</span></label>
     <input type="range" id="trimStart" min="0" value="0" step="0.5" style="width:100%"
       oninput="document.getElementById('trimStartVal').textContent=this.value;document.getElementById('trimVid').currentTime=this.value">
@@ -705,7 +731,7 @@ function viewStatus(userId){
     s.type==='image'
       ?`<img src="${esc(s.media_url)}" style="width:100%;border-radius:12px;margin-bottom:12px">`
       :s.type==='video'
-      ?`<video controls playsinline src="${esc(s.media_url)}" style="width:100%;border-radius:12px;margin-bottom:12px"></video>`
+      ?`<video controls playsinline preload="metadata" src="${esc(s.media_url)}#t=0.1" style="width:100%;border-radius:12px;margin-bottom:12px;background:#000"></video>`
       :`<div style="background:var(--accent);color:#fff;border-radius:12px;padding:34px 18px;text-align:center;font-size:21px;margin-bottom:12px">${esc(s.content||'')}</div>`
   ).join(''));
 }
@@ -763,7 +789,7 @@ function openSettings(){
     </select>
     <button class="btn" style="background:var(--accent2)" onclick="enableNotifs()">🔔 تفعيل الإشعارات</button>
     <button class="btn" style="background:#d32f2f;margin-top:10px" onclick="logout()">تسجيل الخروج</button>
-    <p style="text-align:center;color:var(--sub);margin-top:16px">كلمني</p>`);
+    <p style="text-align:center;color:var(--sub);margin-top:16px">تطبيق كلمني</p>`);
 }
 async function changePin(){
   const oldPin=$('oldPin').value.trim(), newPin=$('newPin').value.trim(), newPin2=$('newPin2').value.trim();
@@ -817,14 +843,41 @@ function showSheet(html){
 }
 function closeSheet(){ $('modalWrap').innerHTML=''; }
 
-let viewerScale=1, pinchDist=0;
-function openViewer(url){
-  viewerScale=1;
-  const img=$('viewerImg'); img.src=url; img.style.transform='scale(1)';
+let viewerScale=1, pinchDist=0, viewerUrl='', viewerType='image';
+function openViewer(url,type){
+  viewerScale=1; viewerUrl=url; viewerType=type||'image';
+  const img=$('viewerImg'), vid=$('viewerVid');
+  if(viewerType==='video'){
+    img.classList.add('hidden'); img.src='';
+    vid.classList.remove('hidden'); vid.src=url;
+  }else{
+    vid.classList.add('hidden'); vid.pause(); vid.removeAttribute('src'); vid.load();
+    img.classList.remove('hidden'); img.src=url; img.style.transform='scale(1)';
+  }
   $('viewer').classList.remove('hidden');
 }
-function closeViewer(){ $('viewer').classList.add('hidden'); $('viewerImg').src=''; }
+function closeViewer(){
+  $('viewer').classList.add('hidden');
+  $('viewerImg').src='';
+  const vid=$('viewerVid'); vid.pause(); vid.removeAttribute('src'); vid.load();
+}
+async function saveViewerMedia(){
+  if(!viewerUrl) return;
+  const ext=(viewerUrl.split('.').pop()||'').split('?')[0]||(viewerType==='video'?'mp4':'jpg');
+  const name='kallimni-'+Date.now()+'.'+ext;
+  if(window.AndroidApp && AndroidApp.download){ AndroidApp.download(viewerUrl,name); return; }
+  toast('جاري الحفظ...');
+  try{
+    const res=await fetch(viewerUrl);
+    const blob=await res.blob();
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob); a.download=name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  }catch(e){ toast('ما انحفظ: '+e.message); }
+}
 $('viewer').addEventListener('touchmove',e=>{
+  if(viewerType!=='image') return;
   if(e.touches.length===2){
     e.preventDefault();
     const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
