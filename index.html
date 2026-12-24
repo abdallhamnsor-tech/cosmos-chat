@@ -21,7 +21,7 @@ input,textarea{font-size:inherit;color:var(--text)}
 .avatar img{width:100%;height:100%;object-fit:cover}
 .avatar.sm{width:40px;height:40px;font-size:17px}
 .avatar.lg{width:96px;height:96px;font-size:38px;margin:auto}
-#auth{height:100vh;height:100dvh;display:flex;align-items:center;justify-content:center;padding:16px;background:linear-gradient(180deg,var(--accent) 0 28%,var(--bg) 28% 100%);overflow-y:auto}
+#auth{height:100%;display:flex;align-items:center;justify-content:center;padding:16px;background:linear-gradient(180deg,var(--accent) 0 28%,var(--bg) 28% 100%);overflow-y:auto}
 .auth-card{background:var(--panel);width:100%;max-width:420px;border-radius:16px;padding:28px 24px;box-shadow:0 10px 35px rgba(0,0,0,.18);text-align:center}
 .auth-card h1{font-size:28px;margin:12px 0 4px}
 .auth-card p{color:var(--sub);margin-bottom:20px}
@@ -31,9 +31,9 @@ input,textarea{font-size:inherit;color:var(--text)}
 .btn:active{opacity:.85}
 .link{color:var(--accent);font-weight:700;margin-top:14px;display:inline-block}
 .err{color:#d32f2f;min-height:22px;margin-bottom:6px;font-weight:600}
-#app{position:fixed;inset:0;height:100vh;height:100dvh;display:flex;max-width:1600px;margin:auto;background:var(--panel)}
+#app{position:fixed;top:0;right:0;left:0;height:100%;display:flex;max-width:1600px;margin:auto;background:var(--panel)}
 #side{width:100%;display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--panel);min-height:0;position:relative}
-#main{flex:1;display:none;flex-direction:column;background:var(--chatbg);min-width:0;min-height:0}
+#main{flex:1;display:none;flex-direction:column;background:var(--chatbg);min-width:0;min-height:0;height:100%}
 @media(min-width:820px){#side{width:380px;flex:none}#main{display:flex}}
 body.in-chat #side{display:none}
 body.in-chat #main{display:flex}
@@ -62,7 +62,7 @@ body.in-app .back-btn{display:none}
 .dot{width:11px;height:11px;border-radius:50%;background:#25d366;border:2px solid var(--panel);margin-top:-14px;margin-right:34px;position:relative}
 .empty{text-align:center;color:var(--sub);padding:44px 20px;line-height:1.9}
 .fab{position:absolute;bottom:22px;left:22px;width:58px;height:58px;border-radius:50%;background:var(--accent2);color:#fff;font-size:26px;box-shadow:0 5px 16px rgba(0,0,0,.3);z-index:5}
-#chatView{display:flex;flex-direction:column;flex:1;min-height:0}
+#chatView{display:flex;flex-direction:column;flex:1;min-height:0;height:100%}
 #msgs{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 5%;display:flex;flex-direction:column;gap:5px}
 .bubble{max-width:78%;padding:7px 10px 5px;border-radius:10px;box-shadow:0 1px 1px rgba(0,0,0,.13);line-height:1.55;word-break:break-word;position:relative;flex:none;-webkit-touch-callout:none}
 .bubble.mine{background:var(--mine);align-self:flex-start;border-top-right-radius:0}
@@ -78,7 +78,7 @@ body.in-app .back-btn{display:none}
 .meta{font-size:11.5px;color:var(--sub);text-align:left;margin-top:2px;direction:ltr}
 .ticks{color:#53bdeb;font-weight:700}
 .day{align-self:center;background:var(--panel);color:var(--sub);padding:5px 13px;border-radius:8px;font-size:13px;box-shadow:0 1px 1px rgba(0,0,0,.12);margin:8px 0;flex:none}
-.composer{display:flex;align-items:flex-end;gap:7px;padding:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom));background:transparent;flex:none}
+.composer{display:flex;align-items:flex-end;gap:7px;padding:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom));background:transparent;flex:none;margin-top:auto}
 .composer .box{flex:1;display:flex;align-items:center;background:var(--input);border-radius:26px;padding:4px 8px;gap:2px;min-width:0;min-height:52px;max-height:132px}
 #msgInput{flex:1;border:none;outline:none;background:none;padding:10px 6px;resize:none;height:44px;max-height:120px;min-width:0;line-height:1.4}
 .send{width:50px;height:50px;min-width:50px;min-height:50px;max-width:50px;max-height:50px;border-radius:50%;background:var(--accent2);color:#fff;font-size:22px;flex:none;display:flex;align-items:center;justify-content:center}
@@ -88,7 +88,7 @@ body.in-app .back-btn{display:none}
 .welcome .big{font-size:74px}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;z-index:20}
 @media(min-width:620px){.modal{align-items:center}}
-.sheet{background:var(--panel);width:100%;max-width:480px;max-height:88vh;max-height:88dvh;overflow-y:auto;border-radius:18px 18px 0 0;padding:20px}
+.sheet{background:var(--panel);width:100%;max-width:480px;max-height:88%;overflow-y:auto;border-radius:18px 18px 0 0;padding:20px}
 @media(min-width:620px){.sheet{border-radius:18px}}
 .sheet h2{margin-bottom:14px;font-size:20px}
 .check{width:24px;height:24px;border-radius:50%;border:2px solid var(--sub);display:flex;align-items:center;justify-content:center;color:#fff;flex:none}
@@ -193,6 +193,18 @@ function applyTheme(t){ document.body.dataset.theme=t; localStorage.setItem('kal
 applyTheme(localStorage.getItem('kallimni_theme')||'white');
 document.documentElement.style.setProperty('--fs',(localStorage.getItem('kallimni_fs')||16)+'px');
 if(window.AndroidApp) document.body.classList.add('in-app');
+function fitHeight(){
+  const h=window.visualViewport?window.visualViewport.height:window.innerHeight;
+  $('app').style.height=h+'px';
+  $('auth').style.height=h+'px';
+}
+if(window.visualViewport){
+  window.visualViewport.addEventListener('resize',fitHeight);
+  window.visualViewport.addEventListener('scroll',fitHeight);
+}
+window.addEventListener('resize',fitHeight);
+window.addEventListener('orientationchange',()=>setTimeout(fitHeight,200));
+fitHeight();
 function hiddenMsgIds(){ try{ return new Set(JSON.parse(localStorage.getItem('kallimni_hidden_msgs_'+me.id)||'[]')); }catch(e){ return new Set(); } }
 function clearedChats(){ try{ return JSON.parse(localStorage.getItem('kallimni_cleared_'+me.id)||'{}'); }catch(e){ return {}; } }
 function visibleMessages(){
@@ -353,7 +365,16 @@ async function pollNewMessages(){
     }else{
       await loadMessages();
     }
-    if(pollCount%6===0){
+    const unreadMine=allMessages.filter(m=>m.sender_id===me.id&&!m.is_read).map(m=>m.id);
+    if(unreadMine.length){
+      const {data:readRows}=await db.from('messages').select('id').in('id',unreadMine).eq('is_read',true);
+      if(readRows&&readRows.length){
+        const readIds=new Set(readRows.map(r=>r.id));
+        allMessages.forEach(m=>{ if(readIds.has(m.id)) m.is_read=true; });
+        renderMsgs(); renderList();
+      }
+    }
+    if(pollCount%15===0){
       await db.from('profiles').update({is_online:true,last_seen:new Date().toISOString()}).eq('id',me.id);
       await loadProfiles();
     }
@@ -362,6 +383,7 @@ async function pollNewMessages(){
 }
 async function startApp(){
   $('auth').classList.add('hidden'); $('app').classList.remove('hidden');
+  fitHeight();
   $('myAvatar').innerHTML=avatarHTML(me,'sm');
   $('myName').textContent=me.display_name||me.name;
   if(me.role==='admin') $('adminBtn').classList.remove('hidden');
@@ -369,8 +391,8 @@ async function startApp(){
   cleanupOld();
   await db.from('profiles').update({is_online:true,last_seen:new Date().toISOString()}).eq('id',me.id);
   setInterval(()=>{ renderList(); updateChatHead(); },30000);
-  setInterval(pollNewMessages,5000);
-  document.addEventListener('visibilitychange',()=>{ if(!document.hidden) pollNewMessages(); });
+  setInterval(pollNewMessages,2000);
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ fitHeight(); pollNewMessages(); } });
   window.addEventListener('online',()=>{ pollNewMessages(); subscribeRealtime(); });
   if('Notification' in window && Notification.permission==='default') Notification.requestPermission();
   subscribeRealtime();
@@ -561,6 +583,7 @@ function openChat(kind,id){
   document.body.classList.add('in-chat');
   $('welcome').classList.add('hidden');
   $('chatView').classList.remove('hidden');
+  fitHeight();
   updateChatHead(); renderMsgs(); markRead(); renderList();
   setTimeout(()=>{ const b=$('msgs'); b.scrollTop=b.scrollHeight; },50);
   if(window.innerWidth>=820) setTimeout(()=>$('msgInput').focus(),60);
@@ -781,7 +804,8 @@ async function createGroup(){
   const name=$('groupName').value.trim();
   if(!name){ toast('اكتب اسم المجموعة'); return; }
   if(!groupPick.size){ toast('اختر عضو واحد على الأقل'); return; }
-  const {data:g,error}=await db.from('groups').insert({name:name,created_by:me.id}).select().single();
+  const res=await db.from('groups').insert({name:name,created_by:me.id}).select().single();
+  const g=res.data, error=res.error;
   if(error){ toast('صار خطأ: '+error.message); return; }
   const rows=[me.id,...groupPick].map(uid=>({group_id:g.id,user_id:uid}));
   const {error:e2}=await db.from('group_members').insert(rows);
