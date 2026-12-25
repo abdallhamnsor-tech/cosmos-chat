@@ -969,13 +969,6 @@ return h;
 async function toggleStatusLike(statusId,ownerId){
 const mine=statusViews.find(v=>v.status_id===statusId&&v.user_id===me.id);
 const liked=!(mine&&mine.liked);
-const {error}=await db.from('status_views').upsert({status_id:statusId,user_id:me.id,liked:liked},{onConflict:'status_id,user_id'});
-if(error){ toast('ما انحفظ اللايك: '+error.message); return; }
-toast(liked?'👍 وصل صاحب الحالة':'انشال اللايك');
-viewStatus(ownerId);
-}
-async function deleteStatus(id){
-const s=statuses.find(x=>x.id===id);
 const {error}=await db.from('statuses').delete().eq('id',id);
 if(error){ toast('ما انحذفت: '+error.message); return; }
 if(s&&s.media_url&&s.media_url.includes('/media/')){
@@ -1142,6 +1135,26 @@ if(document.body.classList.contains('in-chat')){ closeChat(); return true; }
 if(tab!=='chats'){ setTab('chats'); return true; }
 return false;
 }
+// سحبة التبويبات بالجوال
+let swipeX=0, swipeY=0;
+document.addEventListener('touchstart',e=>{
+swipeX=e.touches[0].clientX; swipeY=e.touches[0].clientY;
+},{passive:true});
+document.addEventListener('touchend',e=>{
+if(window.innerWidth>=820) return;
+if(document.body.classList.contains('in-chat')) return;
+if($('modalWrap').innerHTML) return;
+if(!$('viewer').classList.contains('hidden')) return;
+if(!e.target.closest('#side')) return;
+const dx=e.changedTouches[0].clientX-swipeX;
+const dy=e.changedTouches[0].clientY-swipeY;
+if(Math.abs(dx)<60 || Math.abs(dx)<Math.abs(dy)*1.5) return;
+const order=['chats','status','people'];
+let i=order.indexOf(tab);
+i += dx<0 ? 1 : -1;
+if(i<0||i>2) return;
+setTab(order[i]);
+},{passive:true});
 autoLogin();
 </script>
 </body>
