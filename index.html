@@ -48,8 +48,10 @@ body[data-theme="blue"] .head .sub{color:#d3e3fd}
 .icon-btn{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:21px;flex:none}
 .icon-btn:hover{background:var(--hover)}
 body.in-app .back-btn{display:none}
-.search{padding:8px 12px;background:var(--panel);flex:none}
-.search input{width:100%;padding:10px 14px;border:none;border-radius:10px;background:var(--bg);outline:none}
+.search{padding:8px 12px;background:var(--panel);flex:none;display:flex;gap:8px}
+.search input{padding:10px 14px;border:none;border-radius:10px;background:var(--bg);outline:none;min-width:0}
+#search{flex:1}
+#searchCode{width:96px;flex:none;text-align:center}
 .tabs{display:flex;border-bottom:1px solid var(--line);flex:none}
 .tabs button{flex:1;padding:12px;font-weight:700;color:var(--sub);border-bottom:3px solid transparent}
 .tabs button.on{color:var(--accent);border-color:var(--accent2)}
@@ -152,7 +154,7 @@ select.field{appearance:none}
 <button class="icon-btn hidden" id="adminBtn" title="الأدمن" onclick="openAdmin()">🛡️</button>
 <button class="icon-btn" title="الإعدادات" onclick="openSettings()">⚙️</button>
 </div>
-<div class="search"><input id="search" placeholder="ابحث عن شخص أو محادثة..." oninput="renderList()"></div>
+<div class="search"><input id="search" placeholder="ابحث بالاسم المضبوط..." oninput="renderList()"><input id="searchCode" placeholder="الرمز" oninput="renderList()"></div>
 <div class="tabs">
 <button id="tabChats" class="on" onclick="setTab('chats')">المحادثات</button>
 <button id="tabStatus" onclick="setTab('status')">الحالات</button>
@@ -202,6 +204,11 @@ let lastLongPress = 0;
 let lastMsgTime = null, realtimeChannel = null, reconnectTimer = null, pollCount = 0, polling = false;
 const $ = id => document.getElementById(id);
 const esc = s => (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function normName(s){
+return (s||'').trim().toLowerCase().replace(/\s+/g,' ')
+.replace(/[إأآا]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي')
+.replace(/[\u064B-\u0652\u0640]/g,'');
+}
 const SAVE_SVG='<svg width="25" height="25" viewBox="0 0 24 24" fill="none"><path d="M12 3v10m0 0l-4-4m4 4l4-4" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/></svg>';
 function fmtSize(n){ n=Number(n)||0; if(!n)return''; if(n<1024)return n+' بايت'; if(n<1048576)return (n/1024).toFixed(0)+' كيلو'; return (n/1048576).toFixed(1)+' ميجا'; }
 function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('show'); setTimeout(()=>el.classList.remove('show'),2600); }
@@ -472,6 +479,8 @@ renderList(); renderMsgs();
 function fabAction(){ if(tab==='status') addStatus(); else setTab('people'); }
 function setTab(t){
 tab=t;
+$('search').value='';
+if($('searchCode')) $('searchCode').value='';
 $('tabChats').classList.toggle('on',t==='chats');
 $('tabStatus').classList.toggle('on',t==='status');
 $('tabPeople').classList.toggle('on',t==='people');
@@ -499,16 +508,26 @@ return who+(m.content||'');
 function renderList(){
 if(!me) return;
 const q=($('search').value||'').trim().toLowerCase();
+const code=$('searchCode')?$('searchCode').value.trim():'';
 const box=$('list');
 if(tab==='people'){
-if(!q){ box.innerHTML='<div class="empty">🔒 للخصوصية ما يظهر أحد هنا<br>ابحث عن صاحبك باسمه المضبوط فوق<br>اسم الدخول أو اسمه كامل مثل ما هو</div>'; return; }
-const people=Object.values(profiles).filter(p=>p.id!==me.id).filter(p=>(p.display_name||'').trim().toLowerCase()===q||(p.username||'').toLowerCase()===q);
-box.innerHTML=people.length?people.map(p=>`
+if(!q){ box.innerHTML='<div class="empty">🔒 للخصوصية ما يظهر أحد هنا<br>ابحث عن صاحبك باسمه المضبوط فوق<br>واذا معك رمزه حطه بالخانة اللي جنبه ويدخلك على طول</div>'; return; }
+const people=Object.values(profiles).filter(p=>p.id!==me.id).filter(p=>normName(p.display_name)===normName(q)||(p.username||'').toLowerCase()===q);
+if(code){
+const match=people.find(p=>p.code_enabled && String(p.contact_code||'')===code);
+if(match){
+box.innerHTML='<div class="empty">✅ تطابق الاسم والرمز، جاري فتح المحادثة...</div>';
+setTimeout(()=>{ if(tab==='people') openChat('user',match.id); },350);
+return;
+}
+}
+const note=code&&people.length?'<div class="empty" style="padding:14px">الرمز ما طابق أحد بهذا الاسم، تأكد منه أو اضغط على الشخص وادخل رمزه</div>':'';
+box.innerHTML=note+(people.length?people.map(p=>`
 <div class="row" onclick="tryOpenUser('${p.id}')">
 <div>${avatarHTML(p)}${isOnline(p)?'<div class="dot"></div>':''}</div>
 <div class="grow"><div class="name">${esc(p.display_name||p.name)}</div>
-<div class="last">${p.code_enabled?'🔒 يحتاج كود محادثة':esc(p.about||'@'+(p.username||''))}</div></div>
-</div>`).join('') : '<div class="empty">ما لقينا أحد بهذا الاسم<br>تأكد إن الاسم مضبوط كامل مثل ما هو</div>';
+<div class="last">@${esc(p.username||'')}${p.code_enabled?' • 🔒 يحتاج رمز':''}${p.about?' • '+esc(p.about):''}</div></div>
+</div>`).join('') : '<div class="empty">ما لقينا أحد بهذا الاسم<br>تأكد إن الاسم مضبوط كامل مثل ما هو</div>');
 return;
 }
 if(tab==='status'){ renderStatuses(box); return; }
@@ -525,7 +544,7 @@ const last=lastMsgFor('group',g.id);
 if(cleared['group:'+g.id] && !last) return;
 items.push({kind:'group',id:g.id,name:g.name,last:last,created:g.created_at});
 });
-items=items.filter(i=>!q||i.name.toLowerCase().includes(q));
+items=items.filter(i=>!q||normName(i.name).includes(normName(q)));
 items.sort((a,b)=>new Date(b.last?b.last.created_at:(b.created||0))-new Date(a.last?a.last.created_at:(a.created||0)));
 box.innerHTML=items.length?items.map(i=>{
 const un=unreadFor(i.kind,i.id);
