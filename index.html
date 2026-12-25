@@ -969,6 +969,13 @@ return h;
 async function toggleStatusLike(statusId,ownerId){
 const mine=statusViews.find(v=>v.status_id===statusId&&v.user_id===me.id);
 const liked=!(mine&&mine.liked);
+const {error}=await db.from('status_views').upsert({status_id:statusId,user_id:me.id,liked:liked},{onConflict:'status_id,user_id'});
+if(error){ toast('ما انحفظ اللايك: '+error.message); return; }
+toast(liked?'👍 وصل صاحب الحالة':'انشال اللايك');
+viewStatus(ownerId);
+}
+async function deleteStatus(id){
+const s=statuses.find(x=>x.id===id);
 const {error}=await db.from('statuses').delete().eq('id',id);
 if(error){ toast('ما انحذفت: '+error.message); return; }
 if(s&&s.media_url&&s.media_url.includes('/media/')){
