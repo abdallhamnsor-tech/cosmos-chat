@@ -110,7 +110,7 @@ body.in-app .back-btn{display:none}
 .theme-opt .sw{width:38px;height:38px;border-radius:50%;margin:0 auto 7px;border:1px solid #ccc}
 label.lbl{display:block;font-weight:700;margin:14px 0 7px}
 select.field{appearance:none}
-#toast{position:fixed;bottom:26px;right:50%;transform:translateX(50%);background:#222;color:#fff;padding:11px 20px;border-radius:24px;z-index:50;opacity:0;pointer-events:none;transition:.25s;max-width:90%;text-align:center}
+#toast{position:fixed;bottom:26px;right:50%;transform:translateX(50%);background:#222;color:#fff;padding:11px 20px;border-radius:24px;z-index:90;opacity:0;pointer-events:none;transition:.25s;max-width:90%;text-align:center}
 #toast.show{opacity:.95}
 .status-ring{border:3px solid var(--accent2);border-radius:50%;padding:2px}
 .status-ring .avatar{margin:0}
@@ -125,6 +125,19 @@ select.field{appearance:none}
 #viewerSave{position:absolute;top:14px;right:14px;width:52px;height:52px;border-radius:50%;background:#00a884;color:#fff;z-index:2;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,168,132,.55)}
 .code-toggle{display:flex;align-items:center;gap:10px;text-align:right;font-weight:700;margin-bottom:12px;cursor:pointer;line-height:1.6}
 .code-toggle input{width:22px;height:22px;flex:none;accent-color:var(--accent2)}
+#callScreen{position:fixed;inset:0;background:#0b141a;z-index:80;color:#fff;overflow:hidden}
+#callScreen video.big{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#callScreen video.small{position:absolute;width:110px;height:150px;object-fit:cover;border-radius:12px;border:2px solid #fff;z-index:3;touch-action:none;cursor:pointer;background:#000}
+#callTop{position:absolute;top:0;right:0;left:0;z-index:4;text-align:center;padding:22px 16px;background:linear-gradient(180deg,rgba(0,0,0,.55),transparent)}
+#callName{font-size:26px;font-weight:700}
+#callState{color:#cfe8df;margin-top:4px}
+#callBar{position:absolute;bottom:0;right:0;left:0;z-index:4;display:flex;justify-content:center;gap:16px;padding:22px 16px calc(22px + env(safe-area-inset-bottom));background:linear-gradient(0deg,rgba(0,0,0,.55),transparent)}
+.call-btn{width:62px;height:62px;border-radius:50%;background:#2a3942;color:#fff;font-size:26px;display:flex;align-items:center;justify-content:center;flex:none}
+#callMenu{position:absolute;bottom:110px;right:50%;transform:translateX(50%);z-index:5;background:#202c33;border-radius:14px;padding:8px;min-width:230px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+#callMenu button{display:block;width:100%;text-align:right;padding:12px 14px;border-radius:10px;color:#fff;font-weight:700}
+#callMenu button:hover{background:#2a3942}
+.controls-off #callTop,.controls-off #callBar{opacity:0;pointer-events:none}
+#callTop,#callBar{transition:opacity .25s}
 </style>
 </head>
 <body data-theme="white">
@@ -174,6 +187,8 @@ select.field{appearance:none}
 <button class="icon-btn back-btn" onclick="closeChat()"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 <div id="chatAvatar"></div>
 <div class="title"><span id="chatName"></span><div class="sub" id="chatSub"></div></div>
+<button class="icon-btn" id="callBtn" title="اتصال صوتي" onclick="startCall(false)">📞</button>
+<button class="icon-btn" id="videoBtn" title="اتصال فيديو" onclick="startCall(true)">🎥</button>
 </div>
 <div id="msgs"></div>
 <div class="composer">
@@ -191,6 +206,24 @@ select.field{appearance:none}
 </div>
 <div id="modalWrap"></div>
 <div id="viewer" class="hidden"><button id="viewerX" onclick="closeViewer()">✕</button><button id="viewerSave" title="حفظ" onclick="saveViewerMedia()"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M12 3v10m0 0l-4-4m4 4l4-4" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/></svg></button><img id="viewerImg"><video id="viewerVid" class="hidden" controls playsinline></video></div>
+<div id="callScreen" class="hidden">
+<video id="remoteVid" class="big" autoplay playsinline></video>
+<video id="localVid" class="small" autoplay playsinline muted style="left:14px;bottom:110px"></video>
+<div id="callTop"><div id="callName"></div><div id="callState"></div></div>
+<div id="callMenu" class="hidden">
+<button onclick="toggleCallVideo()">🔄 تحويل صوتي / فيديو</button>
+<button onclick="setCallQuality('high')">📺 جودة عالية</button>
+<button onclick="setCallQuality('mid')">📺 جودة متوسطة</button>
+<button onclick="setCallQuality('low')">📺 جودة منخفضة (نت ضعيف)</button>
+</div>
+<div id="callBar">
+<button class="call-btn" id="muteBtn" title="كتم المايك" onclick="toggleMute()">🎤</button>
+<button class="call-btn" id="flipBtn" title="قلب الكاميرا" onclick="flipCamera()">🔄</button>
+<button class="call-btn hidden" id="acceptBtn" title="رد" onclick="acceptCall()" style="background:#00a884">📞</button>
+<button class="call-btn" title="إنهاء" onclick="endCall(true)" style="background:#d32f2f">📵</button>
+<button class="call-btn" title="المزيد" onclick="document.getElementById('callMenu').classList.toggle('hidden')">⋮</button>
+</div>
+</div>
 <div id="toast"></div>
 <script>
 const SUPABASE_URL = "https://piowxbryfkrfhjhgmmre.supabase.co";
@@ -413,12 +446,12 @@ $('myName').textContent=me.display_name||me.name;
 if(me.role==='admin') $('adminBtn').classList.remove('hidden');
 await loadAll();
 cleanupOld();
+initCalls();
 await db.from('profiles').update({is_online:true,last_seen:new Date().toISOString()}).eq('id',me.id);
 setInterval(()=>{ renderList(); updateChatHead(); },30000);
 setInterval(pollNewMessages,2000);
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ fitHeight(); pollNewMessages(); } });
 window.addEventListener('online',()=>{ pollNewMessages(); subscribeRealtime(); });
-if('Notification' in window && Notification.permission==='default') Notification.requestPermission();
 subscribeRealtime();
 }
 async function loadAll(){ await loadProfiles(); await loadGroups(); await loadMessages(); await loadSavedChats(); await loadStatuses(); await loadStatusViews(); renderList(); }
@@ -624,6 +657,8 @@ if(kind==='user') ensureSaved(id);
 document.body.classList.add('in-chat');
 $('welcome').classList.add('hidden');
 $('chatView').classList.remove('hidden');
+$('callBtn').classList.toggle('hidden',kind!=='user');
+$('videoBtn').classList.toggle('hidden',kind!=='user');
 fitHeight();
 updateChatHead(); renderMsgs(); markRead(); renderList();
 setTimeout(()=>{ const b=$('msgs'); b.scrollTop=b.scrollHeight; },50);
@@ -867,7 +902,7 @@ await insertMessage({type:'audio',media_url:url,media_type:'audio'});
 recorder.start();
 $('sendBtn').classList.add('rec'); $('sendBtn').textContent='⏹';
 toast('يسجل الحين... اضغط مرة ثانية للإرسال');
-}catch(e){ toast('اسمح للمتصفح باستخدام الميكروفون'); }
+}catch(e){ toast('اسمح للمتصفح باستخدام الميكروفون من زر تفعيل أذونات الاتصال - الإشعارات بالإعدادات'); }
 }
 let groupPick=new Set();
 function openGroup(){
@@ -1037,7 +1072,7 @@ showSheet(`<h2>⚙️ الإعدادات</h2>
 <option value="18" ${fs==18?'selected':''}>كبير</option>
 <option value="20" ${fs==20?'selected':''}>كبير مرة</option>
 </select>
-<button class="btn" style="background:var(--accent2)" onclick="enableNotifs()">🔔 تفعيل الإشعارات</button>
+<button class="btn" style="background:var(--accent2)" onclick="enablePermissions()">🔔 تفعيل أذونات الاتصال - الإشعارات</button>
 <button class="btn" style="background:#d32f2f;margin-top:10px" onclick="logout()">تسجيل الخروج</button>
 <p style="text-align:center;color:var(--sub);margin-top:16px">تطبيق كلمني</p>`);
 }
@@ -1079,11 +1114,37 @@ me.avatar_url=url; $('myAvatar').innerHTML=avatarHTML(me,'sm');
 toast('تغيرت صورتك ✅'); openSettings(); loadProfiles();
 }catch(e){ toast('صار خطأ: '+e.message); }
 }
-async function enableNotifs(){
-if(window.AndroidApp){ toast('إشعارات التطبيق مفعلة ✅ اذا ما وصلتك فعلها من إعدادات الجوال'); return; }
-if(!('Notification' in window)){ toast('متصفحك ما يدعم الإشعارات'); return; }
+async function permState(name){
+try{ if(navigator.permissions&&navigator.permissions.query){ const r=await navigator.permissions.query({name:name}); return r.state; } }catch(e){}
+return null;
+}
+async function enablePermissions(){
+const denied=[], dismissed=[];
+if('Notification' in window){
+if(Notification.permission==='granted'){}
+else if(Notification.permission==='denied') denied.push('الإشعارات');
+else{
 const r=await Notification.requestPermission();
-toast(r==='granted'?'الإشعارات مفعلة ✅':'ما انسمح بالإشعارات، فعّلها من إعدادات المتصفح');
+if(r==='denied') denied.push('الإشعارات');
+else if(r!=='granted') dismissed.push('الإشعارات');
+}
+}
+for(const item of [{key:'microphone',label:'الميكروفون',constraints:{audio:true}},{key:'camera',label:'الكاميرا',constraints:{video:true}}]){
+const before=await permState(item.key);
+if(before==='granted') continue;
+if(before==='denied'){ denied.push(item.label); continue; }
+try{
+const stream=await navigator.mediaDevices.getUserMedia(item.constraints);
+stream.getTracks().forEach(t=>t.stop());
+}catch(e){
+const after=await permState(item.key);
+if(after==='denied') denied.push(item.label);
+else dismissed.push(item.label);
+}
+}
+if(!denied.length&&!dismissed.length){ toast('تم تفعيل الأذونات ✅'); return; }
+if(dismissed.length&&!denied.length){ toast('ما تفعلت: '+dismissed.join('، ')+'، اضغط الزر مرة ثانية واختر سماح'); return; }
+toast('تم رفض: '+denied.join('، ')+'، فعلها من إعدادات المتصفح للموقع');
 }
 function showSheet(html){ $('modalWrap').innerHTML=`<div class="modal" onclick="if(event.target===this)closeSheet()"><div class="sheet">${html}</div></div>`; }
 function closeSheet(){ $('modalWrap').innerHTML=''; }
@@ -1136,13 +1197,13 @@ viewerScale=viewerScale>1?1:2.5;
 $('viewerImg').style.transform='scale('+viewerScale+')';
 });
 function handleBack(){
+if(!$('callScreen').classList.contains('hidden')){ endCall(true); return true; }
 if(!$('viewer').classList.contains('hidden')){ closeViewer(); return true; }
 if($('modalWrap').innerHTML){ closeSheet(); return true; }
 if(document.body.classList.contains('in-chat')){ closeChat(); return true; }
 if(tab!=='chats'){ setTab('chats'); return true; }
 return false;
 }
-// سحبة التبويبات بالجوال
 let swipeX=0, swipeY=0;
 document.addEventListener('touchstart',e=>{
 swipeX=e.touches[0].clientX; swipeY=e.touches[0].clientY;
@@ -1158,10 +1219,183 @@ const dy=e.changedTouches[0].clientY-swipeY;
 if(Math.abs(dx)<60 || Math.abs(dx)<Math.abs(dy)*1.5) return;
 const order=['chats','status','people'];
 let i=order.indexOf(tab);
-i += dx<0 ? 1 : -1;
+i += dx<0 ? -1 : 1;
 if(i<0||i>2) return;
 setTab(order[i]);
 },{passive:true});
+let pc=null, localStream=null, callPeer=null, callVideo=false, pendingOffer=null, callChannel=null;
+let facingMode='user', callQuality='auto', swapped=false;
+function callSend(type,data){ if(callChannel) callChannel.send({type:'broadcast',event:'call',payload:{type:type,from:me.id,to:callPeer,video:callVideo,data:[STRIPPED] }
+function initCalls(){
+if(callChannel) return;
+callChannel=db.channel('kallimni-calls');
+callChannel.on('broadcast',{event:'call'},async ({payload:p})=>{
+if(!p||p.to!==me.id) return;
+if(p.type==='offer'){
+if(pc){ callPeer=p.from; callSend('busy'); return; }
+callPeer=p.from; callVideo=p.video; pendingOffer=p.data;
+$('callName').textContent=profiles[p.from]?(profiles[p.from].display_name||profiles[p.from].name):'مكالمة واردة';
+$('callState').textContent=p.video?'اتصال فيديو وارد...':'اتصال صوتي وارد...';
+$('acceptBtn').classList.remove('hidden');
+showCallScreen();
+if('Notification' in window && Notification.permission==='granted' && document.hidden) new Notification('مكالمة واردة: '+$('callName').textContent);
+}
+else if(p.type==='answer'&&pc){ await pc.setRemoteDescription(p.data); $('callState').textContent='متصل'; }
+else if(p.type==='ice'&&pc&&p.data){ try{ await pc.addIceCandidate(p.data); }catch(e){} }
+else if(p.type==='end'||p.type==='busy'){ toast(p.type==='busy'?'مشغول بمكالمة ثانية':'انتهت المكالمة'); endCall(false); }
+}).subscribe();
+}
+function showCallScreen(){
+swapped=false; applySwap();
+$('callScreen').classList.remove('hidden');
+$('callScreen').classList.remove('controls-off');
+$('callMenu').classList.add('hidden');
+$('muteBtn').textContent='🎤';
+}
+function applySwap(){
+const local=$('localVid'), remote=$('remoteVid');
+local.className=swapped?'big':'small';
+remote.className=swapped?'small':'big';
+if(swapped){ remote.style.left='14px'; remote.style.bottom='110px'; remote.style.top='auto'; }
+}
+function videoConstraints(){
+const q={auto:{},normal:{width:{ideal:640},height:{ideal:480},frameRate:{ideal:24}},high:{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}}};
+return Object.assign({facingMode:facingMode},q[callQuality]||{});
+}
+async function setupPeer(){
+pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
+localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:callVideo?videoConstraints():false});
+localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
+$('localVid').srcObject=localStream;
+$('localVid').style.display=callVideo?'':'none';
+pc.ontrack=e=>{ $('remoteVid').srcObject=e.streams[0]; $('callState').textContent='متصل'; };
+pc.onicecandidate=e=>{ if(e.candidate) callSend('ice',e.candidate); };
+pc.onconnectionstatechange=()=>{ if(pc&&['failed','closed'].includes(pc.connectionState)) endCall(false); };
+}
+async function startCall(video){
+if(!current||current.kind!=='user'){ toast('الاتصال للمحادثات الفردية بس'); return; }
+callPeer=current.id; callVideo=video; callQuality='auto';
+$('callName').textContent=$('chatName').textContent;
+$('callState').textContent='جاري الاتصال...';
+$('acceptBtn').classList.add('hidden');
+showCallScreen();
+try{
+await setupPeer();
+const offer=await pc.createOffer();
+await pc.setLocalDescription(offer);
+callSend('offer',offer);
+}catch(e){ toast('ما بدأت المكالمة، فعل أذونات الاتصال من الإعدادات'); endCall(false); }
+}
+async function acceptCall(){
+$('acceptBtn').classList.add('hidden');
+$('callState').textContent='جاري الرد...';
+try{
+await setupPeer();
+await pc.setRemoteDescription(pendingOffer);
+const answer=await pc.createAnswer();
+await pc.setLocalDescription(answer);
+callSend('answer',answer);
+}catch(e){ toast('ما تم الرد، فعل أذونات الاتصال من الإعدادات'); endCall(true); }
+}
+function toggleMute(){
+if(!localStream) return;
+const t=localStream.getAudioTracks()[0];
+if(t){ t.enabled=!t.enabled; $('muteBtn').textContent=t.enabled?'🎤':'🔇'; toast(t.enabled?'الميكروفون شغال':'الميكروفون مكتوم'); }
+}
+async function flipCamera(){
+if(!localStream||!callVideo){ toast('قلب الكاميرا بمكالمة الفيديو بس'); return; }
+facingMode=facingMode==='user'?'environment':'user';
+try{
+const stream=await navigator.mediaDevices.getUserMedia({video:videoConstraints()});
+const track=stream.getVideoTracks()[0];
+const sender=pc?pc.getSenders().find(s=>s.track&&s.track.kind==='video'):null;
+if(sender) await sender.replaceTrack(track);
+const old=localStream.getVideoTracks()[0];
+if(old){ localStream.removeTrack(old); old.stop(); }
+localStream.addTrack(track);
+$('localVid').srcObject=localStream;
+}catch(e){ toast('ما انقلبت الكاميرا'); }
+}
+async function toggleCallVideo(){
+$('callMenu').classList.add('hidden');
+if(!localStream) return;
+const track=localStream.getVideoTracks()[0];
+if(track){
+track.enabled=!track.enabled;
+callVideo=track.enabled;
+$('localVid').style.display=callVideo?'':'none';
+toast(callVideo?'تحولت لفيديو':'تحولت لصوتي');
+return;
+}
+try{
+const stream=await navigator.mediaDevices.getUserMedia({video:videoConstraints()});
+const vt=stream.getVideoTracks()[0];
+localStream.addTrack(vt);
+if(pc){ pc.addTrack(vt,localStream);
+const offer=await pc.createOffer();
+await pc.setLocalDescription(offer);
+callVideo=true;
+callSend('offer',offer);
+}
+$('localVid').srcObject=localStream;
+$('localVid').style.display='';
+toast('تحولت لفيديو');
+}catch(e){ toast('ما اشتغلت الكاميرا، فعل الأذونات من الإعدادات'); }
+}
+async function setCallQuality(q){
+callQuality=q;
+$('callMenu').classList.add('hidden');
+toast('جودة الفيديو: '+(q==='auto'?'تلقائي':q==='normal'?'عادية':'عالية'));
+const track=localStream?localStream.getVideoTracks()[0]:null;
+if(track&&track.applyConstraints){ try{ await track.applyConstraints(videoConstraints()); }catch(e){} }
+}
+function endCall(notifyPeer){
+if(notifyPeer&&callPeer) callSend('end');
+if(pc){ pc.close(); pc=null; }
+if(localStream){ localStream.getTracks().forEach(t=>t.stop()); localStream=null; }
+$('remoteVid').srcObject=null; $('localVid').srcObject=null;
+$('callScreen').classList.add('hidden');
+callPeer=null; pendingOffer=null;
+}
+(function(){
+const screen=$('callScreen');
+screen.addEventListener('click',e=>{
+if(e.target.closest('#callBar,#callMenu')) return;
+if(e.target.classList.contains('small')) return;
+screen.classList.toggle('controls-off');
+$('callMenu').classList.add('hidden');
+});
+let drag=null;
+function dragStart(e){
+const el=e.target.closest('video.small');
+if(!el) return;
+const t=e.touches?e.touches[0]:e;
+drag={el:el,x:t.clientX,y:t.clientY,left:el.offsetLeft,top:el.offsetTop,moved:false};
+}
+function dragMove(e){
+if(!drag) return;
+const t=e.touches?e.touches[0]:e;
+const dx=t.clientX-drag.x, dy=t.clientY-drag.y;
+if(Math.abs(dx)+Math.abs(dy)>6) drag.moved=true;
+if(!drag.moved) return;
+e.preventDefault();
+const el=drag.el;
+el.style.left=Math.max(0,Math.min(window.innerWidth-el.offsetWidth,drag.left+dx))+'px';
+el.style.top=Math.max(0,Math.min(window.innerHeight-el.offsetHeight,drag.top+dy))+'px';
+el.style.bottom='auto';
+}
+function dragEnd(){
+if(!drag) return;
+if(!drag.moved){ swapped=!swapped; applySwap(); }
+drag=null;
+}
+screen.addEventListener('touchstart',dragStart,{passive:true});
+screen.addEventListener('touchmove',dragMove,{passive:false});
+screen.addEventListener('touchend',dragEnd);
+screen.addEventListener('mousedown',dragStart);
+screen.addEventListener('mousemove',dragMove);
+screen.addEventListener('mouseup',dragEnd);
+})();
 autoLogin();
 </script>
 </body>
