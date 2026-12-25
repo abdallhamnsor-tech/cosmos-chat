@@ -1,3 +1,607 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="google-site-verification" content="e4Hty2iqbgw4Ke0LPHpKpGD3VwCR3BJXR8oavBucrkE" />
+<meta name="description" content="موقع تواصل ودردشة كلمني بين الأهل والأصدقاء بخصوصية تامة، بدون رقم جوال وبدون بريد إلكتروني. تواصلوا عبر كود مرور خاص بينكم لأول مرة، والدردشات تنحذف تلقائياً خلال ١٥ يوم للأمان والخصوصية.">
+<title>موقع تواصل كلمني</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}
+:root{--fs:16px}
+body[data-theme="white"]{--bg:#f0f2f5;--panel:#ffffff;--head:#ffffff;--text:#111b21;--sub:#667781;--line:#e9edef;--mine:#d9fdd3;--theirs:#ffffff;--accent:#008069;--accent2:#00a884;--input:#ffffff;--hover:#f5f6f6;--chatbg:#efeae2}
+body[data-theme="black"]{--bg:#0b141a;--panel:#111b21;--head:#202c33;--text:#e9edef;--sub:#8696a0;--line:#222d34;--mine:#005c4b;--theirs:#202c33;--accent:#00a884;--accent2:#00a884;--input:#2a3942;--hover:#202c33;--chatbg:#0b141a}
+body[data-theme="pink"]{--bg:#fff0f5;--panel:#ffffff;--head:#ffd6e7;--text:#4a1030;--sub:#9c5b7a;--line:#ffd6e7;--mine:#ffb7d5;--theirs:#ffffff;--accent:#e91e63;--accent2:#f06292;--input:#ffffff;--hover:#fff0f5;--chatbg:#ffeef5}
+body[data-theme="blue"]{--bg:#e8f0fe;--panel:#ffffff;--head:#1a73e8;--text:#10243e;--sub:#5f7a99;--line:#d3e3fd;--mine:#c2d9fb;--theirs:#ffffff;--accent:#1a73e8;--accent2:#4285f4;--input:#ffffff;--hover:#e8f0fe;--chatbg:#dbe9fd}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-size:var(--fs);overflow:hidden;position:fixed;inset:0;width:100%}
+button{cursor:pointer;border:none;background:none;color:inherit;font-size:inherit}
+input,textarea{font-size:inherit;color:var(--text)}
+.hidden{display:none!important}
+.avatar{width:48px;height:48px;border-radius:50%;background:var(--accent2);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px;flex:none;overflow:hidden}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.avatar.sm{width:40px;height:40px;font-size:17px}
+.avatar.lg{width:96px;height:96px;font-size:38px;margin:auto}
+#auth{height:100%;display:flex;align-items:center;justify-content:center;padding:16px;background:linear-gradient(180deg,var(--accent) 0 28%,var(--bg) 28% 100%);overflow-y:auto}
+.auth-card{background:var(--panel);width:100%;max-width:420px;border-radius:16px;padding:28px 24px;box-shadow:0 10px 35px rgba(0,0,0,.18);text-align:center}
+.auth-card h1{font-size:28px;margin:12px 0 4px}
+.auth-card p{color:var(--sub);margin-bottom:20px}
+.field{width:100%;padding:13px 14px;margin-bottom:12px;border:1.5px solid var(--line);border-radius:10px;background:var(--input);outline:none;text-align:right}
+.field:focus{border-color:var(--accent2)}
+.btn{width:100%;padding:13px;border-radius:24px;background:var(--accent);color:#fff;font-weight:700;font-size:17px}
+.btn:active{opacity:.85}
+.link{color:var(--accent);font-weight:700;margin-top:14px;display:inline-block}
+.err{color:#d32f2f;min-height:22px;margin-bottom:6px;font-weight:600}
+#app{position:fixed;top:0;right:0;left:0;height:100%;display:flex;max-width:1600px;margin:auto;background:var(--panel)}
+#side{width:100%;display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--panel);min-height:0;position:relative}
+#main{flex:1;display:none;flex-direction:column;background:var(--chatbg);min-width:0;min-height:0;height:100%}
+@media(min-width:820px){#side{width:380px;flex:none}#main{display:flex}}
+body.in-chat #side{display:none}
+body.in-chat #main{display:flex}
+@media(min-width:820px){body.in-chat #side{display:flex}}
+.head{background:var(--head);padding:10px 14px;display:flex;align-items:center;gap:10px;min-height:60px;border-bottom:1px solid var(--line);flex:none}
+body[data-theme="blue"] .head{color:#fff}
+body[data-theme="blue"] .head .sub{color:#d3e3fd}
+.head .title{font-weight:700;font-size:19px;flex:1;min-width:0}
+.head .sub{color:var(--sub);font-size:13px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon-btn{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:21px;flex:none}
+.icon-btn:hover{background:var(--hover)}
+body.in-app .back-btn{display:none}
+.search{padding:8px 12px;background:var(--panel);flex:none;display:flex;gap:8px}
+.search input{padding:10px 14px;border:none;border-radius:10px;background:var(--bg);outline:none;min-width:0}
+#search{flex:1}
+#searchCode{width:96px;flex:none;text-align:center}
+.tabs{display:flex;border-bottom:1px solid var(--line);flex:none}
+.tabs button{flex:1;padding:12px;font-weight:700;color:var(--sub);border-bottom:3px solid transparent}
+.tabs button.on{color:var(--accent);border-color:var(--accent2)}
+.list{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.row{display:flex;gap:12px;align-items:center;padding:11px 14px;cursor:pointer;border-bottom:1px solid var(--line);-webkit-touch-callout:none;user-select:none}
+.row:hover{background:var(--hover)}
+.row .grow{flex:1;min-width:0}
+.row .name{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .last{color:var(--sub);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.row .time{color:var(--sub);font-size:12px;flex:none;text-align:left}
+.badge{background:var(--accent2);color:#fff;border-radius:50%;min-width:21px;height:21px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;padding:0 5px;margin-top:4px}
+.dot{width:11px;height:11px;border-radius:50%;background:#25d366;border:2px solid var(--panel);margin-top:-14px;margin-right:34px;position:relative}
+.empty{text-align:center;color:var(--sub);padding:44px 20px;line-height:1.9}
+.fab{position:absolute;bottom:22px;left:22px;width:58px;height:58px;border-radius:50%;background:var(--accent2);color:#fff;font-size:26px;box-shadow:0 5px 16px rgba(0,0,0,.3);z-index:5}
+#chatView{display:flex;flex-direction:column;flex:1;min-height:0;height:100%}
+#msgs{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 5%;display:flex;flex-direction:column;gap:5px}
+.bubble{max-width:78%;padding:7px 10px 5px;border-radius:10px;box-shadow:0 1px 1px rgba(0,0,0,.13);line-height:1.55;word-break:break-word;position:relative;flex:none;-webkit-touch-callout:none}
+.bubble.mine{background:var(--mine);align-self:flex-start;border-top-right-radius:0}
+.bubble.theirs{background:var(--theirs);align-self:flex-end;border-top-left-radius:0}
+.bubble .sender{color:var(--accent);font-weight:700;font-size:14px}
+.bubble img{max-width:100%;border-radius:8px;display:block;cursor:pointer}
+.bubble video{max-width:100%;border-radius:8px;display:block;background:#000}
+.bubble audio{width:230px;max-width:100%}
+.file-box{display:flex;align-items:center;gap:10px;min-width:230px;max-width:320px}
+.file-main{flex:1;display:flex;align-items:center;gap:10px;cursor:pointer;min-width:0;text-align:right}
+.file-ic{width:46px;height:46px;border-radius:10px;color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;flex:none}
+.file-name{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}
+.file-size{color:var(--sub);font-size:12.5px}
+.save-btn{width:46px;height:46px;border-radius:50%;background:#00a884;color:#fff;display:flex;align-items:center;justify-content:center;flex:none;box-shadow:0 3px 9px rgba(0,168,132,.45)}
+.save-btn:active{transform:scale(.93)}
+.vid-wrap{position:relative;border-radius:8px;overflow:hidden;background:#000;min-width:220px}
+.vid-wrap video{width:100%}
+.vid-open{position:absolute;inset:0;cursor:pointer}
+.vid-play{position:absolute;top:50%;right:50%;transform:translate(50%,-50%);width:56px;height:56px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center;z-index:2}
+.meta{font-size:11.5px;color:var(--sub);text-align:left;margin-top:2px;direction:ltr}
+.ticks{color:#53bdeb;font-weight:700}
+.day{align-self:center;background:var(--panel);color:var(--sub);padding:5px 13px;border-radius:8px;font-size:13px;box-shadow:0 1px 1px rgba(0,0,0,.12);margin:8px 0;flex:none}
+.composer{display:flex;align-items:flex-end;gap:7px;padding:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom));background:transparent;flex:none;margin-top:auto}
+.composer .box{flex:1;display:flex;align-items:center;background:var(--input);border-radius:26px;padding:4px 8px;gap:2px;min-width:0;min-height:52px;max-height:132px}
+#msgInput{flex:1;border:none;outline:none;background:none;padding:10px 6px;resize:none;height:44px;max-height:120px;min-width:0;line-height:1.4}
+.send{width:50px;height:50px;min-width:50px;min-height:50px;max-width:50px;max-height:50px;border-radius:50%;background:var(--accent2);color:#fff;font-size:22px;flex:none;display:flex;align-items:center;justify-content:center}
+.send.rec{background:#d32f2f;animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.12)}}
+.welcome{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--sub);padding:24px;gap:10px;min-height:0}
+.welcome .big{font-size:74px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+@media(min-width:620px){.modal{align-items:center}}
+.sheet{background:var(--panel);width:100%;max-width:480px;max-height:88%;overflow-y:auto;border-radius:18px 18px 0 0;padding:20px}
+@media(min-width:620px){.sheet{border-radius:18px}}
+.sheet h2{margin-bottom:14px;font-size:20px}
+.check{width:24px;height:24px;border-radius:50%;border:2px solid var(--sub);display:flex;align-items:center;justify-content:center;color:#fff;flex:none}
+.check.on{background:var(--accent2);border-color:var(--accent2)}
+.theme-row{display:flex;gap:12px;margin:10px 0 18px}
+.theme-opt{flex:1;padding:16px 6px;border-radius:14px;border:2.5px solid var(--line);text-align:center;font-weight:700}
+.theme-opt.on{border-color:var(--accent2)}
+.theme-opt .sw{width:38px;height:38px;border-radius:50%;margin:0 auto 7px;border:1px solid #ccc}
+label.lbl{display:block;font-weight:700;margin:14px 0 7px}
+select.field{appearance:none}
+#toast{position:fixed;bottom:26px;right:50%;transform:translateX(50%);background:#222;color:#fff;padding:11px 20px;border-radius:24px;z-index:90;opacity:0;pointer-events:none;transition:.25s;max-width:90%;text-align:center}
+#toast.show{opacity:.95}
+.status-ring{border:3px solid var(--accent2);border-radius:50%;padding:2px}
+.status-ring .avatar{margin:0}
+.like-btn{display:flex;align-items:center;gap:8px;margin:-4px 0 16px;padding:9px 16px;border-radius:24px;background:var(--bg);font-weight:700;font-size:17px}
+.like-btn.on{background:#d9fdd3;color:#008069;border:2px solid #00a884}
+.viewers-box{background:var(--bg);border-radius:12px;padding:12px 14px;margin:-4px 0 10px;line-height:1.9}
+.del-status{width:100%;padding:11px;border-radius:24px;background:#d32f2f;color:#fff;font-weight:700;margin-bottom:16px}
+#viewer{position:fixed;inset:0;background:#000;z-index:60;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}
+#viewer img{max-width:100%;max-height:100%;transition:transform .15s}
+#viewer video{max-width:100%;max-height:100%;background:#000}
+#viewerX{position:absolute;top:14px;left:14px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:22px;z-index:2}
+#viewerSave{position:absolute;top:14px;right:14px;width:52px;height:52px;border-radius:50%;background:#00a884;color:#fff;z-index:2;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,168,132,.55)}
+.code-toggle{display:flex;align-items:center;gap:10px;text-align:right;font-weight:700;margin-bottom:12px;cursor:pointer;line-height:1.6}
+.code-toggle input{width:22px;height:22px;flex:none;accent-color:var(--accent2)}
+#callScreen{position:fixed;inset:0;background:#0b141a;z-index:80;color:#fff;overflow:hidden}
+#callScreen video.big{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#callScreen video.small{position:absolute;width:110px;height:150px;object-fit:cover;border-radius:12px;border:2px solid #fff;z-index:3;touch-action:none;cursor:pointer;background:#000}
+#callTop{position:absolute;top:0;right:0;left:0;z-index:4;text-align:center;padding:22px 16px;background:linear-gradient(180deg,rgba(0,0,0,.55),transparent)}
+#callName{font-size:26px;font-weight:700}
+#callState{color:#cfe8df;margin-top:4px}
+#callBar{position:absolute;bottom:0;right:0;left:0;z-index:4;display:flex;justify-content:center;gap:16px;padding:22px 16px calc(22px + env(safe-area-inset-bottom));background:linear-gradient(0deg,rgba(0,0,0,.55),transparent)}
+.call-btn{width:62px;height:62px;border-radius:50%;background:#2a3942;color:#fff;font-size:26px;display:flex;align-items:center;justify-content:center;flex:none}
+#callMenu{position:absolute;bottom:110px;right:50%;transform:translateX(50%);z-index:5;background:#202c33;border-radius:14px;padding:8px;min-width:230px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+#callMenu button{display:block;width:100%;text-align:right;padding:12px 14px;border-radius:10px;color:#fff;font-weight:700}
+#callMenu button:hover{background:#2a3942}
+.controls-off #callTop,.controls-off #callBar{opacity:0;pointer-events:none}
+#callTop,#callBar{transition:opacity .25s}
+</style>
+</head>
+<body data-theme="white">
+<div id="auth">
+<div class="auth-card">
+<div class="avatar lg">💬</div>
+<h1>كلمني</h1>
+<p id="authSub">سجل دخولك عشان تكلم أهلك وأصحابك</p>
+<div class="err" id="authErr"></div>
+<input class="field hidden" id="regName" placeholder="اسمك اللي يظهر للناس">
+<input class="field" id="username" placeholder="اسم الدخول (إنجليزي بدون مسافات)" autocomplete="username">
+<input class="field" id="pin" type="password" inputmode="numeric" placeholder="الرمز السري" autocomplete="current-password">
+<div id="regCodeWrap" class="hidden">
+<label class="code-toggle"><input type="checkbox" id="regCodeEnabled" onchange="toggleRegCode()"> لا يمكن لأحد مراسلتك إلا بعد إدخال كود المحادثة</label>
+<input class="field hidden" id="regContactCode" placeholder="ادخل كود المحادثة">
+</div>
+<button class="btn" id="authBtn" onclick="doAuth()">دخول</button>
+<br><button class="link" id="authToggle" onclick="toggleAuth()">ما عندك حساب؟ أنشئ حساب جديد</button>
+</div>
+</div>
+<div id="app" class="hidden">
+<aside id="side">
+<div class="head">
+<div id="myAvatar"></div>
+<div class="title">كلمني<div class="sub" id="myName"></div></div>
+<button class="icon-btn" title="مجموعة جديدة" onclick="openGroup()">👥</button>
+<button class="icon-btn hidden" id="adminBtn" title="الأدمن" onclick="openAdmin()">🛡️</button>
+<button class="icon-btn" title="الإعدادات" onclick="openSettings()">⚙️</button>
+</div>
+<div class="search"><input id="search" placeholder="ابحث بالاسم المضبوط..." oninput="renderList()"><input id="searchCode" placeholder="الرمز" oninput="renderList()"></div>
+<div class="tabs">
+<button id="tabChats" class="on" onclick="setTab('chats')">المحادثات</button>
+<button id="tabStatus" onclick="setTab('status')">الحالات</button>
+<button id="tabPeople" onclick="setTab('people')">الأشخاص</button>
+</div>
+<div class="list" id="list"></div>
+<button class="fab" id="fabBtn" onclick="fabAction()" title="محادثة جديدة">✏️</button>
+</aside>
+<main id="main">
+<div class="welcome" id="welcome">
+<div class="big">💬</div>
+<h2>كلمني</h2>
+<p>اختر محادثة من القائمة، أو ابحث عن شخص وكلمه</p>
+</div>
+<div id="chatView" class="hidden">
+<div class="head">
+<button class="icon-btn back-btn" onclick="closeChat()"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<div id="chatAvatar"></div>
+<div class="title"><span id="chatName"></span><div class="sub" id="chatSub"></div></div>
+<button class="icon-btn" id="callBtn" title="اتصال صوتي" onclick="startCall(false)">📞</button>
+<button class="icon-btn" id="videoBtn" title="اتصال فيديو" onclick="startCall(true)">🎥</button>
+</div>
+<div id="msgs"></div>
+<div class="composer">
+<div class="box">
+<textarea id="msgInput" rows="1" placeholder="اكتب رسالة..." oninput="autoGrow(this)"></textarea>
+<button class="icon-btn" title="صورة أو فيديو أو ملف" onclick="openAttach()">📎</button>
+<input type="file" id="imgFile" accept="image/*" class="hidden" onchange="sendMedia(this)">
+<input type="file" id="vidFile" accept="video/*" class="hidden" onchange="sendMedia(this)">
+<input type="file" id="docFile" accept="*/*" class="hidden" onchange="sendDocument(this)">
+</div>
+<button class="send" id="sendBtn" onclick="sendOrRecord()">🎤</button>
+</div>
+</div>
+</main>
+</div>
+<div id="modalWrap"></div>
+<div id="viewer" class="hidden"><button id="viewerX" onclick="closeViewer()">✕</button><button id="viewerSave" title="حفظ" onclick="saveViewerMedia()"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M12 3v10m0 0l-4-4m4 4l4-4" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/></svg></button><img id="viewerImg"><video id="viewerVid" class="hidden" controls playsinline></video></div>
+<div id="callScreen" class="hidden">
+<video id="remoteVid" class="big" autoplay playsinline></video>
+<video id="localVid" class="small" autoplay playsinline muted style="left:14px;bottom:110px"></video>
+<div id="callTop"><div id="callName"></div><div id="callState"></div></div>
+<div id="callMenu" class="hidden">
+<button onclick="toggleCallVideo()">🔄 تحويل صوتي / فيديو</button>
+<button onclick="setCallQuality('auto')">📺 جودة تلقائي</button>
+<button onclick="setCallQuality('normal')">📺 جودة عادية</button>
+<button onclick="setCallQuality('high')">📺 جودة عالية</button>
+</div>
+<div id="callBar">
+<button class="call-btn" id="muteBtn" title="كتم الميكروفون" onclick="toggleMute()">🎤</button>
+<button class="call-btn" id="flipBtn" title="قلب الكاميرا" onclick="flipCamera()">🔄</button>
+<button class="call-btn hidden" id="acceptBtn" title="رد" onclick="acceptCall()" style="background:#00a884">📞</button>
+<button class="call-btn" title="إنهاء" onclick="endCall(true)" style="background:#d32f2f">📵</button>
+<button class="call-btn" title="المزيد" onclick="document.getElementById('callMenu').classList.toggle('hidden')">⋮</button>
+</div>
+</div>
+<div id="toast"></div>
+<script>
+const SUPABASE_URL = "https://piowxbryfkrfhjhgmmre.supabase.co";
+const SUPABASE_KEY = "sb_publishable_2S4P17VzvOc8xfuRLMHLAA_YADr0cuq";
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let me = null, profiles = {}, allMessages = [], groups = [], members = [], statuses = [], statusViews = [];
+let savedChats = {};
+let current = null;
+let tab = 'chats', isRegister = false, recorder = null, recChunks = [];
+let lastLongPress = 0;
+let lastMsgTime = null, realtimeChannel = null, reconnectTimer = null, pollCount = 0, polling = false;
+const $ = id => document.getElementById(id);
+const esc = s => (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function normName(s){
+return (s||'').trim().toLowerCase().replace(/\s+/g,' ')
+.replace(/[إأآا]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي')
+.replace(/[\u064B-\u0652\u0640]/g,'');
+}
+const SAVE_SVG='<svg width="25" height="25" viewBox="0 0 24 24" fill="none"><path d="M12 3v10m0 0l-4-4m4 4l4-4" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/></svg>';
+function fmtSize(n){ n=Number(n)||0; if(!n)return''; if(n<1024)return n+' بايت'; if(n<1048576)return (n/1024).toFixed(0)+' كيلو'; return (n/1048576).toFixed(1)+' ميجا'; }
+function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('show'); setTimeout(()=>el.classList.remove('show'),2600); }
+function applyTheme(t){ document.body.dataset.theme=t; localStorage.setItem('kallimni_theme',t); }
+applyTheme(localStorage.getItem('kallimni_theme')||'white');
+document.documentElement.style.setProperty('--fs',(localStorage.getItem('kallimni_fs')||16)+'px');
+if(window.AndroidApp) document.body.classList.add('in-app');
+function fitHeight(){
+const h=window.visualViewport?window.visualViewport.height:window.innerHeight;
+$('app').style.height=h+'px';
+$('auth').style.height=h+'px';
+}
+if(window.visualViewport){
+window.visualViewport.addEventListener('resize',fitHeight);
+window.visualViewport.addEventListener('scroll',fitHeight);
+}
+window.addEventListener('resize',fitHeight);
+window.addEventListener('orientationchange',()=>setTimeout(fitHeight,200));
+fitHeight();
+function hiddenMsgIds(){ try{ return new Set(JSON.parse(localStorage.getItem('kallimni_hidden_msgs_'+me.id)||'[]')); }catch(e){ return new Set(); } }
+function clearedChats(){ try{ return JSON.parse(localStorage.getItem('kallimni_cleared_'+me.id)||'{}'); }catch(e){ return {}; } }
+function visibleMessages(){
+const hidden=hiddenMsgIds(), cleared=clearedChats();
+return allMessages.filter(m=>{
+if(hidden.has(m.id)) return false;
+let c;
+if(m.group_id) c=cleared['group:'+m.group_id];
+else c=savedChats[m.sender_id===me.id?m.receiver_id:m.sender_id];
+if(c && new Date(m.created_at).getTime()<=c) return false;
+return true;
+});
+}
+async function loadSavedChats(){
+const {data}=await db.from('saved_chats').select('*').eq('user_id',me.id);
+savedChats={};
+(data||[]).forEach(r=>{ savedChats[r.other_id]=r.cleared_at?new Date(r.cleared_at).getTime():null; });
+const ids=new Set();
+allMessages.forEach(m=>{ if(!m.group_id){ if(m.sender_id===me.id)ids.add(m.receiver_id); if(m.receiver_id===me.id)ids.add(m.sender_id);} });
+ids.delete(me.id);
+const missing=[...ids].filter(id=>!(id in savedChats));
+if(missing.length){
+await db.from('saved_chats').upsert(missing.map(id=>({user_id:me.id,other_id:id,cleared_at:null})));
+missing.forEach(id=>savedChats[id]=null);
+}
+renderList();
+}
+async function ensureSaved(otherId){
+if(!otherId||otherId===me.id) return;
+if(savedChats[otherId]===null) return;
+savedChats[otherId]=null;
+await db.from('saved_chats').upsert({user_id:me.id,other_id:otherId,cleared_at:null});
+}
+function avatarHTML(p, cls){
+const name = p ? (p.display_name||p.name||p.username||'؟') : '؟';
+if(p && p.avatar_url) return `<div class="avatar ${cls||''}"><img src="${esc(p.avatar_url)}"></div>`;
+return `<div class="avatar ${cls||''}">${esc(name.trim()[0]||'؟')}</div>`;
+}
+function fmtTime(d){ return new Date(d).toLocaleTimeString('ar',{hour:'numeric',minute:'2-digit'}); }
+function fmtDay(d){
+const x=new Date(d), now=new Date();
+if(x.toDateString()===now.toDateString()) return fmtTime(d);
+const y=new Date(now-864e5); if(x.toDateString()===y.toDateString()) return 'أمس';
+return x.toLocaleDateString('ar',{day:'numeric',month:'numeric',year:'2-digit'});
+}
+function fmtDateTime(d){
+const x=new Date(d), now=new Date();
+if(x.toDateString()===now.toDateString()) return 'اليوم '+fmtTime(d);
+const y=new Date(now-864e5); if(x.toDateString()===y.toDateString()) return 'أمس '+fmtTime(d);
+return x.toLocaleDateString('ar',{day:'numeric',month:'numeric',year:'2-digit'})+' '+fmtTime(d);
+}
+function isOnline(p){ return p && p.last_seen && (Date.now()-new Date(p.last_seen).getTime()) < 70000; }
+function toggleRegCode(){ $('regContactCode').classList.toggle('hidden',!$('regCodeEnabled').checked); }
+function toggleAuth(){
+isRegister=!isRegister;
+$('regName').classList.toggle('hidden',!isRegister);
+$('regCodeWrap').classList.toggle('hidden',!isRegister);
+$('authBtn').textContent = isRegister ? 'إنشاء الحساب' : 'دخول';
+$('authToggle').textContent = isRegister ? 'عندك حساب؟ سجل دخولك' : 'ما عندك حساب؟ أنشئ حساب جديد';
+$('authSub').textContent = isRegister ? 'أنشئ حسابك باسم ورمز تحفظهم' : 'سجل دخولك عشان تكلم أهلك وأصحابك';
+$('authErr').textContent='';
+}
+async function doAuth(){
+const username=$('username').value.trim().toLowerCase(), pin=$('pin').value.trim();
+const err=$('authErr'); err.textContent='';
+if(!username||!pin){ err.textContent='اكتب اسم الدخول والرمز'; return; }
+$('authBtn').disabled=true;
+try{
+if(isRegister){
+const display=$('regName').value.trim()||username;
+const code_enabled=$('regCodeEnabled').checked;
+const contact_code=$('regContactCode').value.trim();
+if(code_enabled && !contact_code){ err.textContent='ادخل كود المحادثة أو ألغي التفعيل'; return; }
+const {data:exist}=await db.from('profiles').select('id').eq('username',username).maybeSingle();
+if(exist){ err.textContent='اسم الدخول ذا مستخدم، اختر غيره'; return; }
+const {data,error}=await db.from('profiles').insert({name:username,username:username,display_name:display,pin:pin,role:'user',code_enabled:code_enabled,contact_code:code_enabled?contact_code:null}).select().single();
+if(error) throw error;
+me=data;
+}else{
+const {data,error}=await db.from('profiles').select('*').eq('username',username).eq('pin',pin).maybeSingle();
+if(error) throw error;
+if(!data){ err.textContent='اسم الدخول أو الرمز غلط'; return; }
+me=data;
+}
+localStorage.setItem('kallimni_user',JSON.stringify({u:username,p:pin}));
+await startApp();
+}catch(e){ err.textContent='صار خطأ: '+e.message; }
+finally{ $('authBtn').disabled=false; }
+}
+async function autoLogin(){
+try{
+const saved=JSON.parse(localStorage.getItem('kallimni_user')||'null');
+if(!saved) return;
+const {data}=await db.from('profiles').select('*').eq('username',saved.u).eq('pin',saved.p).maybeSingle();
+if(data){ me=data; await startApp(); }
+}catch(e){}
+}
+function logout(){
+if(me) db.from('profiles').update({is_online:false,last_seen:new Date().toISOString()}).eq('id',me.id).then(()=>{});
+localStorage.removeItem('kallimni_user'); location.reload();
+}
+async function cleanupOld(){
+try{
+const cutoff=new Date(Date.now()-15*864e5).toISOString();
+let q=db.from('messages').select('id,media_url').lt('created_at',cutoff);
+if(me.role!=='admin') q=q.eq('sender_id',me.id);
+const {data:old}=await q;
+if(old && old.length){
+const paths=old.filter(m=>m.media_url&&m.media_url.includes('/media/')).map(m=>decodeURIComponent(m.media_url.split('/media/')[1].split('?')[0]));
+if(paths.length) await db.storage.from('media').remove(paths);
+await db.from('messages').delete().in('id',old.map(m=>m.id));
+const gone=new Set(old.map(m=>m.id));
+allMessages=allMessages.filter(m=>!gone.has(m.id));
+renderList(); renderMsgs();
+}
+let sq=db.from('statuses').select('id,media_url').lt('expires_at',new Date().toISOString());
+if(me.role!=='admin') sq=sq.eq('user_id',me.id);
+const {data:oldSt}=await sq;
+if(oldSt && oldSt.length){
+const paths=oldSt.filter(s=>s.media_url&&s.media_url.includes('/media/')).map(s=>decodeURIComponent(s.media_url.split('/media/')[1].split('?')[0]));
+if(paths.length) await db.storage.from('media').remove(paths);
+await db.from('statuses').delete().in('id',oldSt.map(s=>s.id));
+}
+}catch(e){}
+}
+function subscribeRealtime(){
+if(realtimeChannel){ try{ db.removeChannel(realtimeChannel); }catch(e){} }
+realtimeChannel = db.channel('kallimni-'+me.id+'-'+Date.now())
+.on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>onNewMessage(p.new))
+.on('postgres_changes',{event:'UPDATE',schema:'public',table:'messages'},p=>{
+const i=allMessages.findIndex(m=>m.id===p.new.id);
+if(i>-1){ allMessages[i]=p.new; renderMsgs(); renderList(); }
+})
+.on('postgres_changes',{event:'DELETE',schema:'public',table:'messages'},p=>{
+allMessages=allMessages.filter(m=>m.id!==p.old.id);
+renderMsgs(); renderList();
+})
+.on('postgres_changes',{event:'*',schema:'public',table:'profiles'},()=>loadProfiles())
+.on('postgres_changes',{event:'*',schema:'public',table:'statuses'},()=>loadStatuses())
+.on('postgres_changes',{event:'*',schema:'public',table:'status_views'},()=>loadStatusViews())
+.on('postgres_changes',{event:'*',schema:'public',table:'groups'},()=>loadGroups())
+.on('postgres_changes',{event:'*',schema:'public',table:'group_members'},()=>loadGroups())
+.on('postgres_changes',{event:'*',schema:'public',table:'saved_chats'},()=>loadSavedChats())
+.subscribe(status=>{
+if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){
+clearTimeout(reconnectTimer);
+reconnectTimer=setTimeout(()=>{ if(me) subscribeRealtime(); },3000);
+}
+});
+}
+async function pollNewMessages(){
+if(!me || polling) return;
+polling=true;
+try{
+pollCount++;
+if(lastMsgTime){
+const {data}=await db.from('messages').select('*').gt('created_at',lastMsgTime).order('created_at',{ascending:true}).limit(100);
+(data||[]).forEach(m=>{ lastMsgTime=m.created_at; onNewMessage(m); });
+}else{
+await loadMessages();
+}
+const unreadMine=allMessages.filter(m=>m.sender_id===me.id&&!m.is_read).map(m=>m.id);
+if(unreadMine.length){
+const {data:readRows}=await db.from('messages').select('id').in('id',unreadMine).eq('is_read',true);
+if(readRows&&readRows.length){
+const readIds=new Set(readRows.map(r=>r.id));
+allMessages.forEach(m=>{ if(readIds.has(m.id)) m.is_read=true; });
+renderMsgs(); renderList();
+}
+}
+if(pollCount%15===0){
+await db.from('profiles').update({is_online:true,last_seen:new Date().toISOString()}).eq('id',me.id);
+await loadProfiles();
+}
+}catch(e){}
+polling=false;
+}
+async function startApp(){
+$('auth').classList.add('hidden'); $('app').classList.remove('hidden');
+fitHeight();
+$('myAvatar').innerHTML=avatarHTML(me,'sm');
+$('myName').textContent=me.display_name||me.name;
+if(me.role==='admin') $('adminBtn').classList.remove('hidden');
+await loadAll();
+cleanupOld();
+initCalls();
+await db.from('profiles').update({is_online:true,last_seen:new Date().toISOString()}).eq('id',me.id);
+setInterval(()=>{ renderList(); updateChatHead(); },30000);
+setInterval(pollNewMessages,2000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ fitHeight(); pollNewMessages(); } });
+window.addEventListener('online',()=>{ pollNewMessages(); subscribeRealtime(); });
+subscribeRealtime();
+}
+async function loadAll(){ await loadProfiles(); await loadGroups(); await loadMessages(); await loadSavedChats(); await loadStatuses(); await loadStatusViews(); renderList(); }
+async function loadProfiles(){
+const {data}=await db.from('profiles').select('*').order('display_name');
+profiles={}; (data||[]).forEach(p=>profiles[p.id]=p);
+if(me && profiles[me.id]) me=profiles[me.id];
+if(me && me.role==='admin') $('adminBtn').classList.remove('hidden');
+renderList(); updateChatHead();
+}
+async function loadGroups(){
+const {data:g}=await db.from('groups').select('*').order('created_at',{ascending:false});
+const {data:m}=await db.from('group_members').select('*');
+members=m||[];
+const myGroupIds=new Set(members.filter(x=>x.user_id===me.id).map(x=>x.group_id));
+groups=(g||[]).filter(x=>myGroupIds.has(x.id));
+renderList(); updateChatHead();
+}
+async function loadMessages(){
+const {data}=await db.from('messages').select('*').order('created_at',{ascending:false}).limit(2000);
+const fresh=(data||[]).reverse().filter(m=>m.sender_id===me.id||m.receiver_id===me.id||m.group_id);
+const ids=new Set(fresh.map(m=>m.id));
+allMessages=fresh.concat(allMessages.filter(m=>!ids.has(m.id)));
+allMessages.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+if(data && data.length) lastMsgTime=data[data.length-1].created_at;
+renderList(); renderMsgs();
+}
+async function loadStatuses(){
+const {data}=await db.from('statuses').select('*').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false});
+statuses=data||[]; if(tab==='status') renderList();
+}
+async function loadStatusViews(){
+const {data}=await db.from('status_views').select('*').order('created_at',{ascending:true});
+statusViews=data||[];
+}
+function onNewMessage(m){
+if(!lastMsgTime || m.created_at>lastMsgTime) lastMsgTime=m.created_at;
+if(allMessages.some(x=>x.id===m.id)) return;
+const relevant = m.sender_id===me.id||m.receiver_id===me.id||(m.group_id&&groups.some(g=>g.id===m.group_id));
+if(!relevant) return;
+allMessages.push(m);
+allMessages.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+if(!m.group_id) ensureSaved(m.sender_id===me.id?m.receiver_id:m.sender_id);
+const inThisChat = current && ((current.kind==='user'&&!m.group_id&&(m.sender_id===current.id||m.receiver_id===current.id)) || (current.kind==='group'&&m.group_id===current.id));
+if(m.sender_id!==me.id){
+const sender=profiles[m.sender_id];
+const title=sender?(sender.display_name||sender.name):'رسالة جديدة';
+const body=m.type==='image'?'📷 صورة':m.type==='video'?'🎬 فيديو':m.type==='audio'?'🎤 رسالة صوتية':m.type==='file'?'📄 '+(m.content||'ملف'):(m.content||'');
+if(!inThisChat){
+toast(title+': '+body);
+if(window.AndroidApp && AndroidApp.notify) AndroidApp.notify(title, body);
+else if('Notification' in window && Notification.permission==='granted' && document.hidden) new Notification('كلمني: '+title,{body:body});
+}
+if(inThisChat) markRead();
+}
+renderList(); renderMsgs();
+}
+function fabAction(){ if(tab==='status') addStatus(); else setTab('people'); }
+function setTab(t){
+tab=t;
+$('search').value='';
+if($('searchCode')) $('searchCode').value='';
+$('tabChats').classList.toggle('on',t==='chats');
+$('tabStatus').classList.toggle('on',t==='status');
+$('tabPeople').classList.toggle('on',t==='people');
+$('fabBtn').textContent = t==='status' ? '⊕' : '✏️';
+$('fabBtn').title = t==='status' ? 'إضافة حالة' : 'محادثة جديدة';
+renderList();
+}
+function messagedUserIds(){ return new Set(Object.keys(savedChats)); }
+function lastMsgFor(kind,id){
+const ms=visibleMessages().filter(m=>kind==='group'?m.group_id===id:(!m.group_id&&((m.sender_id===id&&m.receiver_id===me.id)||(m.sender_id===me.id&&m.receiver_id===id))));
+return ms[ms.length-1];
+}
+function unreadFor(kind,id){
+return visibleMessages().filter(m=>m.sender_id!==me.id&&!m.is_read&&(kind==='group'?m.group_id===id:(!m.group_id&&m.sender_id===id&&m.receiver_id===me.id))).length;
+}
+function preview(m){
+if(!m) return '';
+const who=m.sender_id===me.id?'أنت: ':(m.group_id&&profiles[m.sender_id]?((profiles[m.sender_id].display_name||profiles[m.sender_id].name)+': '):'');
+if(m.type==='image') return who+'📷 صورة';
+if(m.type==='video') return who+'🎬 فيديو';
+if(m.type==='audio') return who+'🎤 رسالة صوتية';
+if(m.type==='file') return who+'📄 '+(m.content||'ملف');
+return who+(m.content||'');
+}
+function renderList(){
+if(!me) return;
+const q=($('search').value||'').trim().toLowerCase();
+const code=$('searchCode')?$('searchCode').value.trim():'';
+const box=$('list');
+if(tab==='people'){
+if(!q){ box.innerHTML='<div class="empty">🔒 للخصوصية ما يظهر أحد هنا<br>ابحث عن صاحبك باسمه المضبوط فوق<br>واذا معك رمزه حطه بالخانة اللي جنبه ويدخلك على طول</div>'; return; }
+const people=Object.values(profiles).filter(p=>p.id!==me.id).filter(p=>normName(p.display_name)===normName(q)||(p.username||'').toLowerCase()===q);
+if(code){
+const match=people.find(p=>p.code_enabled && String(p.contact_code||'')===code);
+if(match){
+box.innerHTML='<div class="empty">✅ تطابق الاسم والرمز، جاري فتح المحادثة...</div>';
+setTimeout(()=>{ if(tab==='people') openChat('user',match.id); },350);
+return;
+}
+}
+const note=code&&people.length?'<div class="empty" style="padding:14px">الرمز ما طابق أحد بهذا الاسم، تأكد منه أو اضغط على الشخص وادخل رمزه</div>':'';
+box.innerHTML=note+(people.length?people.map(p=>`
+<div class="row" onclick="tryOpenUser('${p.id}')">
+<div>${avatarHTML(p)}${isOnline(p)?'<div class="dot"></div>':''}</div>
+<div class="grow"><div class="name">${esc(p.display_name||p.name)}</div>
+<div class="last">@${esc(p.username||'')}${p.code_enabled?' • 🔒 يحتاج رمز':''}${p.about?' • '+esc(p.about):''}</div></div>
+</div>`).join('') : '<div class="empty">ما لقينا أحد بهذا الاسم<br>تأكد إن الاسم مضبوط كامل مثل ما هو</div>');
+return;
+}
+if(tab==='status'){ renderStatuses(box); return; }
+const cleared=clearedChats();
+let items=[];
+messagedUserIds().forEach(id=>{
+if(!profiles[id]) return;
+const last=lastMsgFor('user',id);
+if(savedChats[id] && !last) return;
+items.push({kind:'user',id:id,name:profiles[id].display_name||profiles[id].name,last:last,created:0});
+});
+groups.forEach(g=>{
+const last=lastMsgFor('group',g.id);
+if(cleared['group:'+g.id] && !last) return;
+items.push({kind:'group',id:g.id,name:g.name,last:last,created:g.created_at});
+});
+items=items.filter(i=>!q||normName(i.name).includes(normName(q)));
+items.sort((a,b)=>new Date(b.last?b.last.created_at:(b.created||0))-new Date(a.last?a.last.created_at:(a.created||0)));
+box.innerHTML=items.length?items.map(i=>{
+const un=unreadFor(i.kind,i.id);
+const av=i.kind==='group'?`<div class="avatar">👥</div>`:avatarHTML(profiles[i.id]);
+return `<div class="row" onclick="openChat('${i.kind}','${i.id}')" oncontextmenu="chatMenu(event,'${i.kind}','${i.id}')">${av}
+<div class="grow"><div class="name">${esc(i.name)}</div>
+<div class="last">${esc(preview(i.last))}</div></div>
+<div class="time">${i.last?fmtDay(i.last.created_at):''}<br>${un?`<span class="badge">${un}</span>`:''}</div>
+</div>`;
+}).join('') : '<div class="empty">ما في محادثات بعد<br>اضغط ✏️ وابحث عن صاحبك باسمه المضبوط</div>';
+}
+function chatMenu(e,kind,id){
+e.preventDefault(); lastLongPress=Date.now();
+const name=kind==='group' ? (groups.find(g=>g.id===id)||{}).name : (profiles[id]?(profiles[id].display_name||profiles[id].name):'');
+if(kind==='group'){
+showSheet(`<h2>${esc(name||'المجموعة')}</h2>
+<p style="color:var(--sub);margin-bottom:12px">تخرج من المجموعة وتنحذف من عندك، وما عاد توصلك رسائلها</p>
+<button class="btn" style="background:#d32f2f" onclick="deleteChat('group','${id}')">🚪 خروج وحذف المجموعة</button>`);
+}else{
+showSheet(`<h2>${esc(name||'المحادثة')}</h2>
+<p style="color:var(--sub);margin-bottom:12px">ينحذف الاسم من عندك حذف حقيقي حتى من جوال ثاني، ويرجع بس اذا جتك رسالة جديدة منه</p>
+<button class="btn" style="background:#d32f2f" onclick="deleteChat('user','${id}')">🗑️ حذف المحادثة لدي</button>`);
+}
+}
 async function deleteChat(kind,id){
 if(kind==='group'){
 const {error}=await db.from('group_members').delete().eq('group_id',id).eq('user_id',me.id);
